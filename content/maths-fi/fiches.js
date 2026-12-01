@@ -1,0 +1,33 @@
+// Fiches mémo (flashcards) : recto = question, verso = réponse.
+const R = String.raw;
+
+export default [
+  { id: 'f1', chapter: 'rappels', front: R`Discriminant d'une équation $ax^2 + bx + c = 0$ ?`, back: R`$\Delta = b^2 - 4ac$` },
+  { id: 'f2', chapter: 'rappels', front: R`Solutions si $\Delta > 0$ ?`, back: R`$x_{1,2} = \dfrac{-b \pm \sqrt{\Delta}}{2a}$` },
+  { id: 'f3', chapter: 'rappels', front: R`Solution si $\Delta = 0$ ?`, back: R`$x = \dfrac{-b}{2a}$` },
+  { id: 'f4', chapter: 'rappels', front: R`$\sqrt[n]{a}$ s'écrit aussi…`, back: R`$a^{\frac{1}{n}}$ — à taper <code>a^(1/n)</code>` },
+  { id: 'f5', chapter: 'rappels', front: R`Propriété du ln qui « fait descendre » l'exposant ?`, back: R`$\ln(a^n) = n \ln(a)$` },
+  { id: 'f6', chapter: 'rappels', front: R`Résoudre $a^n = b$ (inconnue $n$) ?`, back: R`$n = \dfrac{\ln b}{\ln a}$` },
+  { id: 'f7', chapter: 'rappels', front: R`$a^{-n}$ = ?`, back: R`$\dfrac{1}{a^n}$` },
+  { id: 'f8', chapter: 'pourcentages', front: R`Taux de variation entre $P_0$ et $P_1$ ?`, back: R`$t = \dfrac{P_1 - P_0}{P_0}$` },
+  { id: 'f9', chapter: 'pourcentages', front: R`Taux global de plusieurs variations ?`, back: R`$t_g = (1+t_1)(1+t_2)\cdots - 1$ (on multiplie les coefficients)` },
+  { id: 'f10', chapter: 'pourcentages', front: R`Taux moyen sur $n$ périodes ?`, back: R`$t_m = \sqrt[n]{1+t_g} - 1 = \left(\dfrac{P_1}{P_0}\right)^{\frac{1}{n}} - 1$` },
+  { id: 'f11', chapter: 'pourcentages', front: R`Retrouver $P_0$ connaissant $P_1$ et $t$ ?`, back: R`$P_0 = \dfrac{P_1}{1+t}$` },
+  { id: 'f12', chapter: 'suites', front: R`Terme général d'une suite arithmétique ?`, back: R`$U_n = U_1 + (n-1)r$ ou $U_n = U_p + (n-p)r$` },
+  { id: 'f13', chapter: 'suites', front: R`Terme général d'une suite géométrique ?`, back: R`$U_n = U_1 \times q^{n-1}$ ou $U_n = U_p \times q^{n-p}$` },
+  { id: 'f14', chapter: 'suites', front: R`Somme d'une suite arithmétique ?`, back: R`nb de termes $\times \dfrac{\text{premier} + \text{dernier}}{2}$` },
+  { id: 'f15', chapter: 'suites', front: R`Somme d'une suite géométrique ?`, back: R`premier terme $\times \dfrac{q^{\text{nb termes}} - 1}{q - 1}$` },
+  { id: 'f16', chapter: 'suites', front: R`Nombre de termes de $U_p$ à $U_n$ ?`, back: R`$n - p + 1$` },
+  { id: 'f17', chapter: 'interets', front: R`Valeur acquise à intérêts composés ?`, back: R`$V_n = C(1+t)^n$` },
+  { id: 'f18', chapter: 'interets', front: R`Règle d'or sur $t$ et $n$ ?`, back: R`Même unité. Et c'est la <strong>capitalisation</strong> qui impose l'unité.` },
+  { id: 'f19', chapter: 'interets', front: R`Définition de deux taux équivalents ?`, back: R`Même capital, même durée ⇒ même valeur acquise.` },
+  { id: 'f20', chapter: 'interets', front: R`Formule générale des taux équivalents ?`, back: R`$t_1 = (1+t_2)^{\frac{n_2}{n_1}} - 1$` },
+  { id: 'f21', chapter: 'interets', front: R`Taux annuel ↔ taux mensuel ?`, back: R`$t_a = (1+t_m)^{12} - 1$ et $t_m = (1+t_a)^{\frac{1}{12}} - 1$` },
+  { id: 'f22', chapter: 'interets', front: R`Trouver $t$ dans $V_n = C(1+t)^n$ ?`, back: R`$t = \left(\dfrac{V_n}{C}\right)^{\frac{1}{n}} - 1$` },
+  { id: 'f23', chapter: 'interets', front: R`Trouver $n$ dans $V_n = C(1+t)^n$ ?`, back: R`$n = \dfrac{\ln(V_n/C)}{\ln(1+t)}$` },
+  { id: 'f24', chapter: 'interets', front: R`Valeur actuelle (actualisation) ?`, back: R`$V_0 = C = V_n(1+t)^{-n}$` },
+  { id: 'f25', chapter: 'interets', front: R`Lien entre intérêts et valeur acquise ?`, back: R`$I = V_n - C$, donc $V_n = C + I$` },
+  { id: 'f26', chapter: 'interets', front: R`Capitalisation vs actualisation ?`, back: R`Capitaliser : du présent vers le futur (× $(1+t)^n$). Actualiser : du futur vers le présent (× $(1+t)^{-n}$).` },
+  { id: 'f27', chapter: 'interets', front: R`Taux proportionnel ou équivalent à intérêts composés ?`, back: R`Toujours <strong>équivalent</strong> (puissances). Le proportionnel ($t/12$) sert aux intérêts simples.` },
+  { id: 'f28', chapter: 'interets', front: R`On connaît $V_a$ et $V_b$ ($b > a$). Comment trouver $t$ ?`, back: R`$\dfrac{V_b}{V_a} = (1+t)^{b-a}$, le capital s'élimine.` },
+];

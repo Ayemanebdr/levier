@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Levier — Réviser, maîtriser, réussir</title>
+  <meta name="description" content="Cours expliqués, exercices corrigés, entraînement illimité et suivi de progression — M1 Expert financier.">
+  <meta name="theme-color" content="#f4efe6">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Levier">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script defer src="vendor/katex/katex.min.js"></script>
+  <script defer src="vendor/katex/auto-render.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <a class="brand" href="#/"><img src="favicon.svg" alt="" width="34" height="34"><span><b>Levier</b><small>Réviser · maîtriser · réussir</small></span></a>
+      <a class="subject" href="#/matieres" data-nav="matieres"><small>Matière</small><b id="side-subject">—</b><span data-ic="chevron-right"></span></a>
+      <nav class="nav">
+        <a href="#/" data-nav="" data-ic="house">Accueil</a>
+        <a href="#/cours" data-nav="cours" data-ic="book-open">Cours expliqué</a>
+        <a href="#/exercices" data-nav="exercices" data-ic="pencil-line">Exercices corrigés</a>
+        <a href="#/entrainement" data-nav="entrainement" data-ic="target">Entraînement</a>
+        <a href="#/quiz" data-nav="quiz" data-ic="list-checks">Quiz</a>
+        <a href="#/fiches" data-nav="fiches" data-ic="layers">Fiches mémo</a>
+        <a href="#/examen" data-nav="examen" data-ic="clipboard-check">Examen blanc</a>
+        <a href="#/outils" data-nav="outils" data-ic="calculator">Calculatrice</a>
+        <a href="#/suivi" data-nav="suivi" data-ic="chart-column">Suivi</a>
+      </nav>
+      <div class="side-foot"><div class="exam-chip"></div><button class="theme-btn icon-btn" aria-label="Changer de thème"></button></div>
+    </aside>
+
+    <header class="topbar">
+      <a class="brand" href="#/"><img src="favicon.svg" alt="" width="28" height="28"><b>Levier</b></a>
+      <div class="exam-chip"></div>
+      <button class="theme-btn icon-btn" aria-label="Changer de thème"></button>
+    </header>
+
+    <main id="view" class="view"></main>
+
+    <nav class="tabbar">
+      <a href="#/" data-nav="" data-ic="house">Accueil</a>
+      <a href="#/cours" data-nav="cours" data-ic="book-open">Cours</a>
+      <a href="#/exercices" data-nav="exercices" data-ic="pencil-line">Exos</a>
+      <a href="#/entrainement" data-nav="entrainement" data-ic="target">S'entraîner</a>
+      <button type="button" id="more-btn" data-ic="menu">Plus</button>
+    </nav>
+    <div class="sheet" id="sheet" hidden>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet-panel">
+        <a href="#/fiches" data-ic="layers">Fiches mémo</a>
+        <a href="#/quiz" data-ic="list-checks">Quiz</a>
+        <a href="#/examen" data-ic="clipboard-check">Examen blanc</a>
+        <a href="#/outils" data-ic="calculator">Calculatrice</a>
+        <a href="#/suivi" data-ic="chart-column">Suivi</a>
+        <a href="#/matieres" data-ic="library">Matières</a>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    // KaTeX est chargé en différé : on démarre l'appli une fois prêt
+    const go = () => import('./js/app.js');
+    if (window.renderMathInElement) go(); else window.addEventListener('load', go);
+  </script>
+</body>
+</html>
