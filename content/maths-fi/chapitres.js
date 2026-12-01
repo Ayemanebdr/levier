@@ -13,6 +13,7 @@ export default [
     title: "Rappels d'algèbre",
     subtitle: 'Les outils de calcul utilisés partout dans la matière',
     icon: 'sigma',
+    color: 'violet',
     source: 'Rappels mathématiques — séance du 7 octobre',
     sections: [
       {
@@ -156,6 +157,7 @@ export default [
     title: 'Pourcentages et taux',
     subtitle: 'Variations, taux global, taux moyen',
     icon: 'percent',
+    color: 'green',
     source: 'Rappels mathématiques — partie II',
     sections: [
       {
@@ -231,6 +233,7 @@ $$t_m = \sqrt[n]{1 + t_g} - 1 = \left(\frac{P_1}{P_0}\right)^{\frac{1}{n}} - 1 \
     title: 'Suites numériques',
     subtitle: 'Arithmétiques, géométriques, sommes',
     icon: 'chart-column',
+    color: 'orange',
     source: 'Rappels mathématiques — partie III',
     sections: [
       {
@@ -293,6 +296,7 @@ $$S = \text{premier terme} \times \frac{q^{\,\text{nombre de termes}} - 1}{q - 1
     title: 'Intérêts composés',
     subtitle: 'Opérations financières à long terme (OFLT)',
     icon: 'trending-up',
+    color: 'sky',
     source: 'Cours OFLT — séance du 27 octobre',
     sections: [
       {

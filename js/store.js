@@ -4,6 +4,8 @@ import { todayISO } from './util.js';
 const KEY = 'levier.v1';
 const empty = () => ({
   subject: 'maths-fi',
+  name: 'Ayemane',
+  daily: {},       // dayISO -> { score, total }
   theme: null,
   read: {},        // sectionId -> date
   ex: {},          // "exoId#q" -> { status: 'ok'|'close'|'ko', tries, at, revealed }
@@ -72,6 +74,7 @@ export const store = {
     state.cards[cardId] = c;
     bump(); save();
   },
+  recordDaily(score, total) { state.daily[todayISO()] = { score, total }; bump(); save(); },
   recordExam(entry) { state.exams.push({ ...entry, at: todayISO() }); bump(); save(); },
   togglePlan(day, taskId) {
     const p = (state.plan[day] ||= {});

@@ -3,6 +3,7 @@ import { subjects, upcoming } from '../content/registry.js';
 import { store } from './store.js';
 import { icon } from './icons.js';
 import { mountWidgets } from './widgets.js';
+import { mascot, sticker } from './art.js';
 import {
   $, $$, h, esc, fmt, num, parseAnswer, check, rng, pick, shuffle, renderMath, todayISO, daysBetween, frDate,
   PER, UNIT_NOUN, UNIT_ONE, UNIT_ADJ_F, eqRate, anneesEnTexte,
@@ -48,6 +49,56 @@ function globalMastery() {
   return w ? s / w : 0;
 }
 const pctTxt = x => Math.round(x * 100) + ' %';
+
+// ════════════════════════════ Gamification ════════════════════════════
+const mine = k => k.startsWith(S.id + ':');
+function xpTotal() {
+  const st = store.get(); let xp = 0;
+  for (const [k, v] of Object.entries(st.ex)) if (mine(k) && (v.status === 'ok' || v.status === 'close')) xp += v.revealed ? 4 : 10;
+  xp += Object.keys(st.read).filter(mine).length * 5;
+  for (const [k, arr] of Object.entries(st.quiz)) if (mine(k)) xp += arr.reduce((m, r) => Math.max(m, r.score), 0) * 5;
+  for (const [k, t] of Object.entries(st.train)) if (mine(k)) xp += t.ok * 8;
+  for (const [k, c] of Object.entries(st.cards)) if (mine(k)) xp += (c.box - 1) * 3;
+  xp += st.exams.filter(e => e.subject === S.id).reduce((a, e) => a + Math.round(e.note20 * 5), 0);
+  xp += Object.values(st.daily || {}).reduce((a, d) => a + 15 + d.score * 5, 0);
+  return xp;
+}
+function levelOf(xp) { const stepXp = 200; return { lvl: Math.floor(xp / stepXp) + 1, into: xp % stepXp, stepXp }; }
+function streak() {
+  const act = store.get().activity; const d = new Date(); let n = 0;
+  if (!act[todayISO(d)]) d.setDate(d.getDate() - 1);
+  while (act[todayISO(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function badgeList() {
+  const st = store.get();
+  const exOk = Object.entries(st.ex).filter(([k, v]) => mine(k) && v.status !== 'ko').length;
+  const fullChap = S.chapters.some(c => c.sections.every(x => st.read[`${S.id}:${x.id}`]));
+  const allRead = S.chapters.every(c => c.sections.every(x => st.read[`${S.id}:${x.id}`]));
+  const perfect = Object.entries(st.quiz).some(([k, a]) => mine(k) && a.some(r => r.score === r.total));
+  const tdDone = S.exercises.filter(e => e.set === 'td').every(e => exStatus(e).complete);
+  const trained = Object.entries(st.train).filter(([k]) => mine(k)).reduce((a, [, t]) => a + t.total, 0);
+  const cards = Object.entries(st.cards).filter(([k, c]) => mine(k) && c.box >= 3).length;
+  const best = st.exams.filter(e => e.subject === S.id).reduce((m, e) => Math.max(m, e.note20), 0);
+  const dailies = Object.keys(st.daily || {}).length;
+  return [
+    { ic: 'rocket', t: 'Premier pas', d: '1 bonne réponse', on: exOk >= 1 },
+    { ic: 'book-check', t: 'Lecteur', d: '1 chapitre lu', on: fullChap },
+    { ic: 'flame', t: 'En série', d: '3 jours d\'affilée', on: streak() >= 3 },
+    { ic: 'crown', t: 'Sans faute', d: 'Quiz à 100 %', on: perfect },
+    { ic: 'swords', t: 'TD bouclé', d: 'TD I à IX réussis', on: tdDone },
+    { ic: 'target', t: 'Machine', d: '50 entraînements', on: trained >= 50 },
+    { ic: 'brain', t: 'Mémoire', d: '10 fiches acquises', on: cards >= 10 },
+    { ic: 'zap', t: 'Défieur', d: '3 défis du jour', on: dailies >= 3 },
+    { ic: 'medal', t: 'Tout le cours', d: 'Tout est lu', on: allRead },
+    { ic: 'trophy', t: 'Prêt pour l\'éval', d: 'Examen blanc ≥ 14', on: best >= 14 },
+  ];
+}
+function greet() { const hh = new Date().getHours(); return hh < 5 ? 'Bonne nuit' : hh < 12 ? 'Bonjour' : hh < 18 ? 'Bon après-midi' : 'Bonsoir'; }
+function courseCard(c, extra = '') {
+  const cs = chapterStats(c);
+  return `<a class="course-card" href="#/cours/${c.id}"><div class="cc-top bg-${c.color}">${icon(c.icon, 'big-ic')}<span class="chip-n">Chapitre ${c.num}</span></div><div class="cc-body"><h3>${c.title}</h3><p>${c.subtitle}</p>${extra}<div class="cc-meta">${bar(cs.mastery)}${pctTxt(cs.mastery)}</div></div></a>`;
+}
 
 // ════════════════════════════ Composants ════════════════════════════
 function ring(value, size = 120, label = '') {
@@ -109,7 +160,7 @@ function questionBlock(q, opts = {}) {
     else fb.innerHTML = `${icon('circle-x')}<span><b>Pas encore.</b> ${tries >= 2 ? 'Regarde l\'indice ou la première étape de la correction.' : 'Vérifie les unités (taux et durée) et réessaie.'}</span>`;
     fb.className = 'fb ' + st;
     if (opts.key) store.recordExercise(opts.key, st, revealed);
-    if ((st === 'ok' || st === 'close') && !solved) { solved = true; opts.onResult && opts.onResult(st, tries === 1 && !revealed); }
+    if ((st === 'ok' || st === 'close') && !solved) { solved = true; if (!revealed) { const pop = h(`<span class="xp-pop">${icon('gem')}+${opts.key ? 10 : 8} XP</span>`); el.append(pop); setTimeout(() => pop.remove(), 1700); } opts.onResult && opts.onResult(st, tries === 1 && !revealed); }
     else if (st === 'ko' && tries === 1 && opts.onFirstFail) opts.onFirstFail();
     return st;
   };
@@ -142,6 +193,7 @@ const routes = {
   outils: viewTools,
   examen: viewExam,
   suivi: viewProgress,
+  defi: () => runTraining(S.notions.map(n => n.id), 5, 'daily'),
   matieres: viewSubjects,
 };
 
@@ -161,64 +213,62 @@ function render() {
 }
 function updateChrome() {
   const e = examInfo();
-  $$('.exam-chip').forEach(c => { c.innerHTML = `${icon('calendar-days')}<b>${e.label}</b><span>${frDate(S.exam.date, { day: 'numeric', month: 'short' })}</span>`; });
-  $('#side-subject').textContent = S.name;
+  $$('.exam-chip').forEach(c => { c.innerHTML = `${icon('calendar-days')}<b>${e.label}</b><span>Éval ${frDate(S.exam.date, { day: 'numeric', month: 'short' })}</span>`; });
+  const xp = xpTotal(), L = levelOf(xp);
+  $$('.me-name').forEach(n => n.textContent = store.get().name || 'Toi');
+  $$('.me-lvl').forEach(n => n.innerHTML = `${icon('star')}Niveau ${L.lvl} · ${S.short}`);
+  $$('.topbar .stat.gem').forEach(n => n.innerHTML = `${icon('gem')}${xp}`);
+  $$('[data-mascot]').forEach(n => { if (!n.firstChild) n.innerHTML = mascot(+n.dataset.mascot); });
 }
 
 // ─────────── Accueil
 function viewHome() {
   const st = store.get();
-  const g = globalMastery();
-  const e = examInfo();
-  const plan = buildPlan();
-  const today = todayISO();
+  const g = globalMastery(), e = examInfo(), xp = xpTotal(), L = levelOf(xp), sk = streak();
+  const plan = buildPlan(), today = todayISO();
   const todayPlan = plan.find(p => p.day === today) || plan.find(p => p.day > today);
   const weak = S.notions.map(n => ({ ...n, s: notionScore(n.id), t: st.train[`${S.id}:${n.id}`] })).sort((a, b) => a.s - b.s).slice(0, 4);
   const next = nextAction();
-  const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); const k = todayISO(d); return { k, v: st.activity[k] || 0 }; });
-
+  const daily = (st.daily || {})[today];
+  const secs = S.chapters.reduce((a, c) => a + c.sections.length, 0), read = Object.keys(st.read).filter(mine).length;
+  const exDone = S.exercises.filter(x => exStatus(x).complete).length;
+  const quizDone = Object.keys(st.quiz).filter(mine).length;
+  const bdg = badgeList();
   view.innerHTML = `
-  <section class="hero">
-    <div class="hero-text">
-      <p class="eyebrow">${S.school}</p>
-      <h1>${S.name}</h1>
-      <p class="lead">${e.d > 0 ? `${S.exam.label} <b>${frDate(S.exam.date)}</b> — il te reste <b>${e.d} jour${e.d > 1 ? 's' : ''}</b>.` : e.d === 0 ? `C'est le jour J. Relis tes fiches et fais confiance à ton travail.` : 'Évaluation passée : continue à entretenir tes acquis.'}</p>
-      <div class="hero-cta"><a class="btn big" href="${next.href}">${icon(next.icon)}${next.label}${icon('arrow-right')}</a><a class="btn ghost" href="#/examen">${icon('clipboard-check')}Examen blanc</a></div>
+  <div class="hello">${mascot(58)}<div><small>${greet()} ${esc(st.name || '')} !</small><h1>On avance aujourd'hui ?</h1></div>
+    <div class="stats"><span class="stat fire" title="Jours d'affilée">${icon('flame')}${sk} j</span><span class="stat gem" title="Points d'expérience">${icon('gem')}${xp} XP</span><span class="stat lvlp">${icon('star')}Niveau ${L.lvl}</span></div></div>
+
+  <div class="bento">
+    <div class="hero">
+      <span class="pillbar">${icon('calendar-days')}${e.d > 1 ? `Évaluation dans ${e.d} jours` : e.d === 1 ? 'Évaluation demain' : e.d === 0 ? "C'est le jour J" : 'Évaluation passée'}</span>
+      <h2>${S.name}</h2>
+      <p>${e.d >= 0 ? frDate(S.exam.date).replace(/^./, m => m.toUpperCase()) + ' · ' : ''}${S.chapters.length} chapitres, ${S.exercises.length} exercices corrigés</p>
+      <div class="hero-foot"><a class="btn lime" href="${next.href}">${icon(next.icon)}${next.label}</a><div class="hero-prog">${bar(g)}${pctTxt(g)}</div></div>
+      ${sticker('lunettes')}
     </div>
-    <div class="hero-ring">${ring(g, 156, 'maîtrise')}<div class="countdown"><b>${e.label}</b><span>avant l'éval</span></div></div>
-  </section>
+    <div class="tiles-wrap">
+      <div class="tiles">
+        <a class="tile bg-violet" href="#/cours"><span class="ti">${icon('book-open')}</span><span>Cours</span><small>${read}/${secs} parties</small></a>
+        <a class="tile bg-green" href="#/exercices"><span class="ti">${icon('pencil-line')}</span><span>Exercices</span><small>${exDone}/${S.exercises.length} réussis</small></a>
+        <a class="tile bg-coral" href="#/quiz"><span class="ti">${icon('circle-help')}</span><span>Quiz</span><small>${quizDone}/${S.chapters.length} faits</small></a>
+      </div>
+      <div class="card plan-mini"><div class="card-h"><h2>${icon('calendar-days')}Au programme</h2><a href="#/suivi" class="more">Plan</a></div>${todayPlan ? planDay(todayPlan, true) : '<p class="muted">Plan terminé.</p>'}</div>
+    </div>
+  </div>
+
+  <div class="daily ${daily ? 'done-today' : ''}"><div><h2>${daily ? 'Défi relevé !' : 'Défi du jour'}</h2><p>${daily ? `${daily.score}/${daily.total} aujourd'hui. Nouveau défi demain.` : '5 questions mélangées, nouveaux nombres à chaque fois'}</p><a class="btn" href="#/defi">${icon(daily ? 'refresh-cw' : 'play')}${daily ? 'Rejouer' : 'Relever le défi'}</a></div>${sticker(daily ? 'victoire' : 'idee')}</div>
+
+  <section><div class="sec-h"><h2>Continuer l'apprentissage</h2><a class="more" href="#/cours">Tout voir${icon('chevron-right')}</a></div>
+    <div class="row-scroll">${S.chapters.map(c => courseCard(c)).join('')}</div></section>
 
   <section class="grid-2">
-    <div class="card plan-card">
-      <div class="card-h"><h2>${icon('calendar-days')}Plan de révision</h2><a href="#/suivi" class="more">Tout le plan</a></div>
-      ${todayPlan ? planDay(todayPlan, true) : '<p class="muted">Plan terminé.</p>'}
-    </div>
-    <div class="card">
-      <div class="card-h"><h2>${icon('target')}Points à renforcer</h2><a href="#/entrainement" class="more">S'entraîner</a></div>
-      <ul class="weak">${weak.map(n => `<li><a href="#/entrainement/${n.id}"><span>${n.label}</span>${bar(n.s, n.s < .4 ? 'low' : n.s < .75 ? 'mid' : 'high')}<em>${n.t ? `${n.t.last.filter(Boolean).length}/${n.t.last.length}` : 'jamais fait'}</em></a></li>`).join('')}</ul>
-    </div>
-  </section>
-
-  <section>
-    <div class="sec-h"><h2>Chapitres</h2><span class="muted">Basés sur tes documents de cours</span></div>
-    <div class="chapters">${S.chapters.map((c, i) => { const cs = chapterStats(c); return `
-      <a class="chap" href="#/cours/${c.id}" style="--i:${i}">
-        <div class="chap-num">${String(c.num).padStart(2, '0')}</div>
-        <div class="chap-body"><h3>${c.title}</h3><p>${c.subtitle}</p>
-        <div class="chap-meta">${bar(cs.mastery)}<span>${pctTxt(cs.mastery)}</span></div>
-        <div class="chap-pills"><span>${icon('book-open')}${Math.round(cs.read * c.sections.length)}/${c.sections.length} lu</span><span>${icon('pencil-line')}${cs.qOk}/${cs.qTot} questions</span><span>${icon('list-checks')}quiz ${cs.qz ? pctTxt(cs.qz) : '—'}</span></div></div>
-        <span class="chap-ic">${icon(c.icon)}</span>
-      </a>`; }).join('')}</div>
-  </section>
-
-  <section class="grid-2">
-    <div class="card"><div class="card-h"><h2>${icon('flame')}Activité (14 jours)</h2></div>
-      <div class="heat">${days.map(d => `<i title="${frDate(d.k, { day: 'numeric', month: 'short' })} : ${d.v} action(s)" class="l${d.v === 0 ? 0 : d.v < 5 ? 1 : d.v < 15 ? 2 : 3}"></i>`).join('')}</div>
-      <p class="muted small">Chaque exercice, quiz ou fiche compte. La régularité bat l'intensité.</p></div>
-    <div class="card"><div class="card-h"><h2>${icon('library')}Tes documents sources</h2></div>
-      <ul class="sources">${S.sources.map(s => `<li><b>${s.title}</b><span>${s.date}</span></li>`).join('')}</ul></div>
+    <div class="card"><div class="card-h"><h2>${icon('target')}À renforcer</h2><a href="#/entrainement" class="more">S'entraîner</a></div>
+      <ul class="weak">${weak.map(n => `<li><a href="#/entrainement/${n.id}"><span>${n.label}</span>${bar(n.s, n.s < .4 ? 'low' : n.s < .75 ? 'mid' : 'high')}<em>${n.t ? `${n.t.last.filter(Boolean).length}/${n.t.last.length} justes` : 'à découvrir'}</em></a></li>`).join('')}</ul></div>
+    <div class="card"><div class="card-h"><h2>${icon('trophy')}Badges</h2><span class="more">${bdg.filter(b => b.on).length}/${bdg.length}</span></div>
+      <div class="badges">${bdg.slice(0, 6).map(badgeHtml).join('')}</div></div>
   </section>`;
 }
+function badgeHtml(b) { return `<div class="badge ${b.on ? 'on' : ''}" title="${b.d}"><span class="bi">${icon(b.ic)}</span>${b.t}<small>${b.d}</small></div>`; }
 function nextAction() {
   const st = store.get();
   for (const c of S.chapters) {
@@ -275,8 +325,8 @@ document.addEventListener('click', e => {
 function viewCourse(chapId, secId) {
   const st = store.get();
   if (!chapId) {
-    view.innerHTML = `<header class="page-h"><p class="eyebrow">Cours expliqué</p><h1>Le cours, en clair</h1><p class="lead">Chaque notion de tes documents, réexpliquée avec des exemples résolus pas à pas et des illustrations que tu peux manipuler.</p></header>
-    <div class="chapters">${S.chapters.map((c, i) => `<a class="chap" href="#/cours/${c.id}" style="--i:${i}"><div class="chap-num">${String(c.num).padStart(2, '0')}</div><div class="chap-body"><h3>${c.title}</h3><p>${c.subtitle}</p><ol class="toc-mini">${c.sections.map(s => `<li class="${st.read[`${S.id}:${s.id}`] ? 'read' : ''}">${s.title}</li>`).join('')}</ol><p class="src">${icon('library')}${c.source}</p></div><span class="chap-ic">${icon(c.icon)}</span></a>`).join('')}</div>`;
+    view.innerHTML = `<header class="page-h"><div><h1>Le cours, en clair</h1><p class="lead">Chaque notion réexpliquée, avec des exemples résolus pas à pas et des schémas à manipuler.</p></div>${sticker('lit')}</header>
+    <div class="chapters">${S.chapters.map(c => courseCard(c, `<ul class="toc-mini">${c.sections.map(s => `<li class="${st.read[`${S.id}:${s.id}`] ? 'read' : ''}">${s.title}</li>`).join('')}</ul>`)).join('')}</div>`;
     return;
   }
   const c = chap(chapId); if (!c) return viewCourse();
@@ -286,14 +336,13 @@ function viewCourse(chapId, secId) {
   view.innerHTML = `
   <div class="course">
     <aside class="toc"><a href="#/cours" class="back">${icon('chevron-left')}Tous les chapitres</a>
-      <p class="eyebrow">Chapitre ${c.num}</p><h2>${c.title}</h2>
       <ol>${c.sections.map(s => `<li><a href="#/cours/${c.id}/${s.id}" data-sec="${s.id}" class="${st.read[`${S.id}:${s.id}`] ? 'read' : ''}">${icon(st.read[`${S.id}:${s.id}`] ? 'circle-check' : 'chevron-right')}<span>${s.title}</span></a></li>`).join('')}</ol>
-      <div class="toc-cta"><a class="btn sm" href="#/quiz/${c.id}">${icon('list-checks')}Quiz du chapitre</a>${exs.length ? `<a class="btn sm ghost" href="#/exercices?chap=${c.id}">${icon('pencil-line')}${exs.length} exercices</a>` : ''}</div>
+      <div class="toc-cta"><a class="btn sm violet" href="#/quiz/${c.id}">${icon('circle-help')}Quiz du chapitre</a>${exs.length ? `<a class="btn sm ghost" href="#/exercices?chap=${c.id}">${icon('pencil-line')}${exs.length} exercices</a>` : ''}</div>
     </aside>
     <article class="lesson">
-      <header class="page-h"><p class="eyebrow">Chapitre ${c.num} · ${c.source}</p><h1>${c.title}</h1><p class="lead">${c.subtitle}</p></header>
+      <header class="lesson-hero bg-${c.color}">${icon(c.icon, 'big-ic')}<span class="chip-n">Chapitre ${c.num}</span><h1>${c.title}</h1><p>${c.subtitle} · ${c.source}</p></header>
       ${c.sections.map((s, i) => `<section class="lsec" id="sec-${s.id}"><div class="lsec-h"><span class="lsec-n">${c.num}.${i + 1}</span><h2>${s.title}</h2></div>${s.html}
-        <button class="btn sm ${st.read[`${S.id}:${s.id}`] ? 'done' : 'ghost'} mark" data-read="${s.id}">${icon(st.read[`${S.id}:${s.id}`] ? 'circle-check' : 'check')}${st.read[`${S.id}:${s.id}`] ? 'Compris' : "J'ai compris cette partie"}</button></section>`).join('')}
+        <button class="btn sm ${st.read[`${S.id}:${s.id}`] ? 'done' : 'ghost'} mark" data-read="${s.id}">${icon(st.read[`${S.id}:${s.id}`] ? 'circle-check' : 'check')}${st.read[`${S.id}:${s.id}`] ? 'Compris' : "J'ai compris  ·  +5 XP"}</button></section>`).join('')}
       <nav class="pager">${prev ? `<a href="#/cours/${prev.id}">${icon('chevron-left')}<span><small>Précédent</small>${prev.title}</span></a>` : '<span></span>'}${next ? `<a href="#/cours/${next.id}" class="nx"><span><small>Suivant</small>${next.title}</span>${icon('chevron-right')}</a>` : `<a href="#/exercices" class="nx"><span><small>Ensuite</small>Les exercices</span>${icon('chevron-right')}</a>`}</nav>
     </article>
   </div>`;
@@ -314,9 +363,9 @@ function viewCourse(chapId, secId) {
   $$('[data-read]', view).forEach(b => b.onclick = () => {
     const id = b.dataset.read, k = `${S.id}:${id}`, on = !store.get().read[k];
     store.markRead(k, on);
-    b.className = `btn sm ${on ? 'done' : 'ghost'} mark`; b.innerHTML = `${icon(on ? 'circle-check' : 'check')}${on ? 'Compris' : "J'ai compris cette partie"}`;
+    b.className = `btn sm ${on ? 'done' : 'ghost'} mark`; b.innerHTML = `${icon(on ? 'circle-check' : 'check')}${on ? 'Compris' : "J'ai compris  ·  +5 XP"}`; updateChrome();
     const a = $(`.toc a[data-sec="${id}"]`, view); a.classList.toggle('read', on); a.firstElementChild.outerHTML = icon(on ? 'circle-check' : 'chevron-right');
-    if (on) toast('Partie marquée comme comprise');
+    if (on) toast(`${icon('gem')}+5 XP · partie comprise`);
   });
   // Défilement vers la section + surlignage du sommaire
   if (secId) setTimeout(() => $('#sec-' + secId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -332,11 +381,11 @@ function viewExercises(id) {
   const set = q.get('set') || 'all', ch = q.get('chap') || 'all';
   const list = S.exercises.filter(e => (set === 'all' || e.set === set) && (ch === 'all' || e.chapter === ch));
   const order = ['td', 'cours', 'rappels', 'bonus'];
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Exercices corrigés</p><h1>Tes exercices, résolus et expliqués</h1><p class="lead">Les exercices de ton TD et des rappels, plus des exercices bonus au format évaluation. Tape ta réponse : l'appli vérifie, donne un indice, puis la correction étape par étape.</p></header>
+  view.innerHTML = `<header class="page-h"><div><h1>Exercices corrigés</h1><p class="lead">Ton TD, les rappels et des bonus au format éval. Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
   <div class="filters">${[['all', 'Tous'], ...order.map(k => [k, S.sets[k].short])].map(([k, l]) => `<a class="pill ${set === k ? 'on' : ''}" href="#/exercices?set=${k}${ch !== 'all' ? '&chap=' + ch : ''}">${l}</a>`).join('')}
   <span class="sep"></span>${[['all', 'Tous chapitres'], ...S.chapters.map(c => [c.id, c.title])].map(([k, l]) => `<a class="pill ${ch === k ? 'on' : ''}" href="#/exercices?chap=${k}${set !== 'all' ? '&set=' + set : ''}">${l}</a>`).join('')}</div>
   ${order.filter(k => list.some(e => e.set === k)).map(k => `<section><div class="sec-h"><h2>${S.sets[k].label}</h2></div><div class="ex-list">${list.filter(e => e.set === k).map(e => { const s = exStatus(e); return `
-    <a class="ex-item ${s.complete ? 'complete' : s.tried ? 'started' : ''}" href="#/exercices/${e.id}"><span class="ex-num">${e.num}</span><span class="ex-t"><b>${e.title}</b><small>${chap(e.chapter).title} · ${e.questions.length} question${e.questions.length > 1 ? 's' : ''}</small></span>${levelDots(e.level)}<span class="ex-st">${s.complete ? icon('circle-check') : `${s.done}/${s.total}`}</span></a>`; }).join('')}</div></section>`).join('')}`;
+    <a class="ex-item ${s.complete ? 'complete' : s.tried ? 'started' : ''}" href="#/exercices/${e.id}"><span class="ex-num ${chap(e.chapter).color}">${e.num}</span><span class="ex-t"><b>${e.title}</b><small>${chap(e.chapter).title} · ${e.questions.length} question${e.questions.length > 1 ? 's' : ''}</small></span>${levelDots(e.level)}<span class="ex-st">${s.complete ? icon('circle-check') : `${s.done}/${s.total}`}</span></a>`; }).join('')}</div></section>`).join('')}`;
 }
 function viewExercise(id) {
   const e = S.exercises.find(x => x.id === id);
@@ -345,7 +394,7 @@ function viewExercise(id) {
   const i = same.indexOf(e), prev = same[i - 1], next = same[i + 1];
   view.innerHTML = `<div class="ex-page">
     <a href="#/exercices?set=${e.set}" class="back">${icon('chevron-left')}${S.sets[e.set].label}</a>
-    <header class="ex-head"><span class="ex-big">${e.num}</span><div><p class="eyebrow">${S.sets[e.set].short} · ${chap(e.chapter).title} ${levelDots(e.level)}</p><h1>${e.title}</h1></div></header>
+    <header class="ex-head"><span class="ex-big bg-${chap(e.chapter).color}">${e.num}</span><div><div class="meta"><span class="tag ${chap(e.chapter).color}" style="margin:0">${S.sets[e.set].short}</span>${chap(e.chapter).title} ${levelDots(e.level)}</div><h1>${e.title}</h1></div></header>
     <div class="statement">${e.statement}</div>
     <div class="qs"></div>
     <div class="ex-foot"><a class="btn ghost" href="#/cours/${e.chapter}">${icon('book-open')}Revoir le cours</a>${e.notions[0] && S.generators[e.notions[0]] ? `<a class="btn ghost" href="#/entrainement/${e.notions[0]}">${icon('shuffle')}Exercices similaires</a>` : ''}</div>
@@ -359,7 +408,7 @@ function viewExercise(id) {
 function viewTraining(preset) {
   const st = store.get();
   const chosen = new Set(preset && S.generators[preset] ? [preset] : []);
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Entraînement illimité</p><h1>Des exercices à l'infini</h1><p class="lead">Chaque question est générée avec de nouveaux nombres et sa correction détaillée. Choisis les notions à travailler, ou laisse l'appli cibler tes points faibles.</p></header>
+  view.innerHTML = `<header class="page-h"><div><h1>Des exercices à l'infini</h1><p class="lead">Nouveaux nombres à chaque question, correction détaillée. Choisis tes notions ou cible tes points faibles.</p></div>${sticker('reflechit')}</header>
   <div class="card train-setup">
     <h2>${icon('target')}Notions</h2>
     <div class="notion-grid">${S.notions.map(n => { const s = notionScore(n.id), t = st.train[`${S.id}:${n.id}`]; return `<button type="button" class="notion ${chosen.has(n.id) ? 'on' : ''}" data-n="${n.id}"><span>${n.label}</span><small>${chap(n.chapter).title}</small>${bar(s, s < .4 ? 'low' : s < .75 ? 'mid' : 'high')}<em>${t ? t.ok + '/' + t.total : 'nouveau'}</em></button>`; }).join('')}</div>
@@ -383,7 +432,7 @@ function viewTraining(preset) {
     runTraining([...chosen], +$('input[name=cnt]:checked', view).value);
   };
 }
-function runTraining(ids, count) {
+function runTraining(ids, count, mode) {
   const r = rng();
   let i = 0, score = 0; const log = [];
   const nextQ = () => {
@@ -392,8 +441,8 @@ function runTraining(ids, count) {
     const gen = S.generators[nid](r);
     const n = S.notions.find(x => x.id === nid);
     let firstOk = null, counted = false;
-    view.innerHTML = `<div class="train-run"><div class="run-top"><a href="#/entrainement" class="back">${icon('x')}Arrêter</a><div class="run-prog">${bar(i / count)}<span>${i + 1} / ${count}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
-      <div class="card run-card"><p class="eyebrow">${n.label} · ${chap(n.chapter).title}</p><div class="statement">${gen.statement}</div><div class="qs"></div>
+    view.innerHTML = `<div class="train-run"><div class="run-top"><a href="${mode === 'daily' ? '#/' : '#/entrainement'}" class="back">${icon('x')}${mode === 'daily' ? 'Quitter' : 'Arrêter'}</a><div class="run-prog">${bar(i / count)}<span>${i + 1} / ${count}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
+      <div class="card run-card"><span class="tag ${chap(n.chapter).color}">${n.label}</span><div class="statement">${gen.statement}</div><div class="qs"></div>
       <div class="run-next"><button class="btn big" id="nx" disabled>Question suivante${icon('arrow-right')}</button></div></div></div>`;
     const qs = $('.qs', view);
     let remaining = gen.questions.length;
@@ -419,9 +468,12 @@ function runTraining(ids, count) {
     $('input', view)?.focus();
   };
   const finish = () => {
-    view.innerHTML = `<div class="train-run"><div class="card result">${ring(score / count, 140, 'du 1er coup')}<h2>${score} / ${count} réussies du premier coup</h2><p class="muted">${score / count >= .8 ? 'Excellent, ces notions sont solides.' : score / count >= .5 ? 'Bonne base. Refais une série sur les notions ratées.' : 'Ça vient. Relis la méthode dans le cours, puis recommence.'}</p>
+    if (mode === 'daily') store.recordDaily(score, count);
+    updateChrome();
+    const r = score / count;
+    view.innerHTML = `<div class="train-run"><div class="card result">${sticker(r >= .8 ? 'victoire' : r >= .5 ? 'pouce' : 'triste')}<h2>${score} / ${count} du premier coup</h2><p class="tag violet">${icon('gem')}+${score * 8 + (mode === 'daily' ? 15 + score * 5 : 0)} XP</p><p class="muted">${score / count >= .8 ? 'Excellent, ces notions sont solides.' : score / count >= .5 ? 'Bonne base. Refais une série sur les notions ratées.' : 'Ça vient. Relis la méthode dans le cours, puis recommence.'}</p>
       <ul class="res-log">${log.map(l => `<li class="${l.ok ? 'ok' : 'ko'}">${icon(l.ok ? 'circle-check' : 'circle-x')}${l.label}</li>`).join('')}</ul>
-      <div class="hero-cta"><button class="btn big" id="again">${icon('refresh-cw')}Nouvelle série</button><a class="btn ghost" href="#/">Accueil</a></div></div></div>`;
+      <div class="ex-foot" style="justify-content:center"><button class="btn big" id="again">${icon('refresh-cw')}Nouvelle série</button><a class="btn ghost" href="#/">Accueil</a></div></div></div>`;
     $('#again', view).onclick = () => runTraining(ids, count);
   };
   nextQ();
@@ -431,9 +483,9 @@ function runTraining(ids, count) {
 function viewQuiz(chapId) {
   const st = store.get();
   if (!chapId) {
-    view.innerHTML = `<header class="page-h"><p class="eyebrow">Quiz</p><h1>Vérifie ta compréhension</h1><p class="lead">Des QCM courts pour tester les réflexes et débusquer les pièges, avec l'explication de chaque réponse.</p></header>
-    <div class="quiz-list">${S.chapters.map(c => { const h2 = st.quiz[`${S.id}:${c.id}`] || []; const best = h2.reduce((m, r) => Math.max(m, r.score / r.total), 0); return `<a class="card quiz-item" href="#/quiz/${c.id}"><span class="chap-ic">${icon(c.icon)}</span><div><h3>${c.title}</h3><p class="muted">${(S.quiz[c.id] || []).length} questions · ${h2.length ? `meilleur score ${pctTxt(best)}` : 'pas encore fait'}</p></div>${icon('chevron-right')}</a>`; }).join('')}
-    <a class="card quiz-item mix" href="#/quiz/tout"><span class="chap-ic">${icon('shuffle')}</span><div><h3>Quiz mélangé</h3><p class="muted">12 questions tirées de tous les chapitres</p></div>${icon('chevron-right')}</a></div>`;
+    view.innerHTML = `<header class="page-h"><div><h1>Vérifie ta compréhension</h1><p class="lead">Des QCM rapides pour tester tes réflexes et repérer les pièges.</p></div>${sticker('question')}</header>
+    <div class="quiz-list">${S.chapters.map(c => { const h2 = st.quiz[`${S.id}:${c.id}`] || []; const best = h2.reduce((m, r) => Math.max(m, r.score / r.total), 0); return `<a class="quiz-item bg-${c.color}" href="#/quiz/${c.id}"><span class="qi">${icon(c.icon)}</span><h3>${c.title}</h3><p>${(S.quiz[c.id] || []).length} questions · ${h2.length ? `record ${pctTxt(best)}` : 'pas encore fait'}</p></a>`; }).join('')}
+    <a class="quiz-item bg-yellow" href="#/quiz/tout"><span class="qi">${icon('shuffle')}</span><h3>Quiz mélangé</h3><p>12 questions, tous chapitres</p></a></div>`;
     return;
   }
   const r = rng();
@@ -442,13 +494,14 @@ function viewQuiz(chapId) {
   const show = () => {
     if (i >= pool.length) {
       store.recordQuiz(`${S.id}:${chapId}`, score, pool.length);
-      view.innerHTML = `<div class="train-run"><div class="card result">${ring(score / pool.length, 140, 'score')}<h2>${score} / ${pool.length}</h2><p class="muted">${score === pool.length ? 'Sans faute !' : 'Relis les explications des questions ratées : ce sont souvent des pièges d\'examen.'}</p><div class="hero-cta"><a class="btn big" href="#/quiz/${chapId}">${icon('refresh-cw')}Recommencer</a><a class="btn ghost" href="#/quiz">Autres quiz</a></div></div></div>`;
+      updateChrome();
+      view.innerHTML = `<div class="train-run"><div class="card result">${sticker(score === pool.length ? 'victoire' : score / pool.length >= .6 ? 'pouce' : 'reflechit')}<h2>${score} / ${pool.length}</h2><p class="muted">${score === pool.length ? 'Sans faute !' : 'Relis les explications des questions ratées : ce sont souvent des pièges d\'examen.'}</p><div class="ex-foot" style="justify-content:center"><a class="btn big" href="#/quiz/${chapId}">${icon('refresh-cw')}Recommencer</a><a class="btn ghost" href="#/quiz">Autres quiz</a></div></div></div>`;
       return;
     }
     const q = pool[i];
     const order = shuffle(r, q.opts.map((o, k) => ({ o, k })));
     view.innerHTML = `<div class="train-run"><div class="run-top"><a href="#/quiz" class="back">${icon('x')}Quitter</a><div class="run-prog">${bar(i / pool.length)}<span>${i + 1} / ${pool.length}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
-    <div class="card run-card quiz-card"><p class="eyebrow">${chap(q.c)?.title || ''}</p><h2 class="qq">${q.q}</h2><div class="opts">${order.map(({ o, k }, j) => `<button class="opt" data-k="${k}"><span class="opt-l">${'ABCD'[j]}</span><span>${o}</span></button>`).join('')}</div><div class="exp" hidden></div><div class="run-next"><button class="btn big" id="nx" hidden>Suivante${icon('arrow-right')}</button></div></div></div>`;
+    <div class="card run-card quiz-card">${sticker('question', 'qstk')}<span class="tag ${chap(q.c)?.color || ''}">${chap(q.c)?.title || ''}</span><h2 class="qq">${q.q}</h2><div class="opts">${order.map(({ o, k }, j) => `<button class="opt" data-k="${k}"><span class="opt-l">${'ABCD'[j]}</span><span>${o}</span></button>`).join('')}</div><div class="exp" hidden></div><div class="run-next"><button class="btn big" id="nx" hidden>Suivante${icon('arrow-right')}</button></div></div></div>`;
     renderMath(view);
     $$('.opt', view).forEach(b => b.onclick = () => {
       if (view.querySelector('.opt.locked')) return;
@@ -468,14 +521,14 @@ function viewCards(mode) {
   const st = store.get();
   const tabs = `<div class="filters"><a class="pill ${mode !== 'formulaire' ? 'on' : ''}" href="#/fiches">${icon('layers')}Cartes mémo</a><a class="pill ${mode === 'formulaire' ? 'on' : ''}" href="#/fiches/formulaire">${icon('book-marked')}Formulaire</a></div>`;
   if (mode === 'formulaire') {
-    view.innerHTML = `<header class="page-h"><p class="eyebrow">Formulaire</p><h1>Toutes les formules sur une page</h1><p class="lead">À relire la veille et le matin de l'évaluation. Imprimable.</p></header>${tabs}<div class="actions"><button class="btn ghost sm" onclick="window.print()">${icon('printer')}Imprimer</button></div>
+    view.innerHTML = `<header class="page-h"><div><h1>Toutes les formules sur une page</h1><p class="lead">À relire la veille et le matin de l'évaluation. Imprimable.</p></div>${sticker('livres')}</header>${tabs}<div class="actions"><button class="btn ghost sm" onclick="window.print()">${icon('printer')}Imprimer</button></div>
     <div class="formulaire">${S.chapters.map(c => `<section class="card"><h2>${icon(c.icon)}${c.title}</h2><dl>${S.cards.filter(k => k.chapter === c.id).map(k => `<dt>${k.front}</dt><dd>${k.back}</dd>`).join('')}</dl></section>`).join('')}</div>`;
     return;
   }
   const today = todayISO();
   const due = S.cards.filter(c => { const s = st.cards[`${S.id}:${c.id}`]; return !s || s.due <= today; });
   const mastered = S.cards.filter(c => (st.cards[`${S.id}:${c.id}`]?.box || 0) >= 4).length;
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Mémorisation</p><h1>Cartes mémo</h1><p class="lead">Lis la question, réponds dans ta tête, retourne la carte. Les cartes que tu connais reviennent de moins en moins souvent (répétition espacée).</p></header>${tabs}
+  view.innerHTML = `<header class="page-h"><div><h1>Cartes mémo</h1><p class="lead">Réponds dans ta tête, retourne la carte. Celles que tu connais reviennent moins souvent.</p></div>${sticker('livres')}</header>${tabs}
   <div class="kpis"><div><span>À revoir aujourd'hui</span><b>${due.length}</b></div><div><span>Maîtrisées</span><b>${mastered} / ${S.cards.length}</b></div></div>
   <div class="filters">${[['due', 'À revoir'], ['all', 'Toutes'], ...S.chapters.map(c => [c.id, c.title])].map(([k, l], j) => `<button class="pill ${j === 0 ? 'on' : ''}" data-deck="${k}">${l}</button>`).join('')}</div>
   <div id="deck"></div>`;
@@ -486,7 +539,7 @@ function viewCards(mode) {
     let i = 0;
     const box = $('#deck', view);
     const show = () => {
-      if (!cards.length || i >= cards.length) { box.innerHTML = `<div class="card result">${icon('sparkles')}<h2>${cards.length ? 'Paquet terminé' : 'Rien à revoir pour le moment'}</h2><p class="muted">Reviens demain, ou révise un autre paquet.</p></div>`; return; }
+      if (!cards.length || i >= cards.length) { box.innerHTML = `<div class="card result">${sticker(cards.length ? 'fier' : 'dort')}<h2>${cards.length ? 'Paquet terminé' : 'Rien à revoir pour le moment'}</h2><p class="muted">Reviens demain, ou révise un autre paquet.</p></div>`; return; }
       const c = cards[i], s = st.cards[`${S.id}:${c.id}`];
       box.innerHTML = `<div class="flash-wrap"><div class="run-prog">${bar(i / cards.length)}<span>${i + 1} / ${cards.length}</span></div>
       <button class="flash" aria-label="Retourner la carte"><div class="face front"><span class="tag">${chap(c.chapter).title}${s ? ` · boîte ${s.box}` : ''}</span><div>${c.front}</div><small>Touche pour retourner</small></div><div class="face back"><div>${c.back}</div></div></button>
@@ -504,7 +557,7 @@ function viewCards(mode) {
 
 // ─────────── Outils (calculatrice financière)
 function viewTools() {
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Boîte à outils</p><h1>Calculatrice financière</h1><p class="lead">Pour vérifier tes résultats : chaque calcul affiche la formule utilisée, comme sur ta copie.</p></header>
+  view.innerHTML = `<header class="page-h"><div><h1>Calculatrice financière</h1><p class="lead">Vérifie tes résultats : chaque calcul affiche la formule, comme sur ta copie.</p></div>${sticker('graphique')}</header>
   <div class="card tool">
     <h2>${icon('calculator')}Intérêts composés : trouver l'inconnue</h2>
     <div class="seg" id="unk">${[['Vn', 'Valeur acquise Vn'], ['C', 'Capital C'], ['t', 'Taux t'], ['n', 'Durée n']].map(([k, l], j) => `<button class="${j === 0 ? 'on' : ''}" data-u="${k}">${l}</button>`).join('')}</div>
@@ -553,7 +606,7 @@ function viewTools() {
 // ─────────── Examen blanc
 function viewExam() {
   const hist = store.get().exams.filter(x => x.subject === S.id);
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Mise en condition</p><h1>Examen blanc</h1><p class="lead">8 exercices générés au format de l'évaluation, sans indice ni correction pendant l'épreuve. À la fin : ta note sur 20 et la correction complète.</p></header>
+  view.innerHTML = `<header class="page-h"><div><h1>Examen blanc</h1><p class="lead">8 exercices au format éval, sans indice. À la fin : ta note sur 20 et toutes les corrections.</p></div>${sticker('diplome')}</header>
   <div class="grid-2"><div class="card"><h2>${icon('timer')}Règles</h2><ul class="rules"><li>Durée conseillée : <b>60 minutes</b> (chrono affiché).</li><li>Calculatrice autorisée — utilise la tienne, comme le jour J.</li><li>Arrondis à 2 décimales (3 pour les petits taux).</li><li>Un écart d'arrondi est accepté, comme par un correcteur.</li></ul><button class="btn big" id="start">${icon('play')}Lancer l'examen</button></div>
   <div class="card"><h2>${icon('chart-column')}Tes examens blancs</h2>${hist.length ? `<ul class="exam-hist">${hist.slice().reverse().map(x => `<li><span>${frDate(x.at, { day: 'numeric', month: 'short' })}</span>${bar(x.note20 / 20)}<b>${fmt(x.note20, 1)} / 20</b></li>`).join('')}</ul>` : '<p class="muted">Aucun pour l\'instant. Idéal : un premier maintenant pour te situer, un second la veille.</p>'}</div></div>`;
   $('#start', view).onclick = startExam;
@@ -564,7 +617,7 @@ function startExam() {
   const items = blueprint.map(id => ({ id, gen: S.generators[id](r) }));
   const t0 = Date.now(), LIMIT = 60 * 60;
   view.innerHTML = `<div class="exam"><div class="exam-bar"><b>Examen blanc</b><span class="timer" id="tm">60:00</span><button class="btn" id="submit">${icon('flag')}Rendre la copie</button></div>
-  ${items.map((it, k) => `<section class="card exam-q" data-k="${k}"><p class="eyebrow">Exercice ${k + 1} · ${S.notions.find(n => n.id === it.id).label}</p><div class="statement">${it.gen.statement}</div><div class="qs"></div></section>`).join('')}
+  ${items.map((it, k) => `<section class="card exam-q" data-k="${k}"><span class="tag violet">Exercice ${k + 1} · ${S.notions.find(n => n.id === it.id).label}</span><div class="statement">${it.gen.statement}</div><div class="qs"></div></section>`).join('')}
   <div class="run-next"><button class="btn big" id="submit2">${icon('flag')}Rendre la copie</button></div></div>`;
   const blocks = [];
   items.forEach((it, k) => { const qs = $(`.exam-q[data-k="${k}"] .qs`, view); it.gen.questions.forEach((q, j) => { const b = questionBlock(q, { exam: true, fresh: true, number: it.gen.questions.length > 1 ? j + 1 : '' }); qs.append(b); blocks.push({ b, k, id: it.id }); }); });
@@ -592,7 +645,7 @@ function startExam() {
     const mins = Math.round((Date.now() - t0) / 60000);
     store.recordExam({ subject: S.id, note20: note, minutes: mins });
     $('.exam-bar', view).innerHTML = `<b>Note : ${fmt(note, 1)} / 20</b><span class="muted">${mins} min</span><a class="btn ghost" href="#/examen">Terminer</a>`;
-    view.prepend(h(`<div class="card result">${ring(note / 20, 140, 'sur 20')}<h2>${fmt(note, 1)} / 20</h2><p class="muted">Les corrections détaillées sont affichées sous chaque exercice. Les notions ratées sont ajoutées à tes points à renforcer.</p></div>`));
+    view.prepend(h(`<div class="card result">${sticker(note >= 14 ? 'diplome' : note >= 10 ? 'pouce' : 'triste')}<h2>${fmt(note, 1)} / 20</h2><p class="muted">Les corrections détaillées sont affichées sous chaque exercice. Les notions ratées sont ajoutées à tes points à renforcer.</p></div>`));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const confirmSubmit = () => {
@@ -613,7 +666,11 @@ function viewProgress() {
   const plan = buildPlan();
   const attempted = Object.entries(st.ex).filter(([k]) => k.startsWith(S.id + ':'));
   const toRedo = S.exercises.filter(e => e.questions.some((_, i) => { const x = st.ex[exKey(e.id, i)]; return x && (x.status === 'ko' || (x.revealed && x.status !== 'ok')); }));
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Suivi</p><h1>Ta progression</h1><p class="lead">Où tu en es, ce qu'il reste à faire, et ce qu'il faut retravailler.</p></header>
+  view.innerHTML = `<header class="page-h"><div><h1>Ta progression</h1><p class="lead">Où tu en es, ce qu'il reste à faire, et ce qu'il faut retravailler.</p></div>${sticker('graphique')}</header>
+  <section class="bento" style="align-items:start">
+    <div class="hero" style="min-height:230px">${(() => { const xp = xpTotal(), L = levelOf(xp); return `<span class="pillbar">${icon('star')}Niveau ${L.lvl}</span><h2 style="font-size:2.6rem">${xp} XP</h2><p>Encore ${L.stepXp - L.into} XP pour le niveau ${L.lvl + 1}. Série actuelle : ${streak()} jour${streak() > 1 ? 's' : ''}.</p><div class="hero-foot"><div class="hero-prog">${bar(L.into / L.stepXp)}${Math.round(L.into / L.stepXp * 100)} %</div></div>${sticker('fier')}`; })()}</div>
+    <div class="card"><div class="card-h"><h2>${icon('trophy')}Badges</h2><span class="more">${badgeList().filter(b => b.on).length}/${badgeList().length}</span></div><div class="badges">${badgeList().map(badgeHtml).join('')}</div></div>
+  </section>
   <section class="grid-2">
     <div class="card"><h2>${icon('chart-column')}Maîtrise par chapitre</h2>
       <table class="tbl prog"><thead><tr><th>Chapitre</th><th>Cours lu</th><th>Exercices</th><th>Quiz</th><th>Entraînement</th><th>Maîtrise</th></tr></thead><tbody>
@@ -625,8 +682,10 @@ function viewProgress() {
       <ul class="weak">${S.notions.map(n => { const t = st.train[`${S.id}:${n.id}`]; const s = notionScore(n.id); return `<li><a href="#/entrainement/${n.id}"><span>${n.label}</span>${bar(s, s < .4 ? 'low' : s < .75 ? 'mid' : 'high')}<em>${t ? `${t.ok}/${t.total}` : '—'}</em></a></li>`; }).join('')}</ul></div>
   </section>
   <section class="card"><h2>${icon('calendar-days')}Plan de révision jusqu'au ${frDate(S.exam.date, { day: 'numeric', month: 'long' })}</h2><div class="plan-all">${plan.map(p => planDay(p)).join('') || '<p class="muted">Évaluation passée.</p>'}</div></section>
-  <section class="card settings"><h2>${icon('download')}Sauvegarde</h2><p class="muted">Ta progression est enregistrée dans ce navigateur (${attempted.length} réponses enregistrées). Exporte-la pour la retrouver sur un autre appareil.</p>
+  <section class="card settings"><h2>${icon('user')}Profil</h2><div class="name-row"><input type="text" id="nm" value="${esc(st.name || '')}" placeholder="Ton prénom"><button class="btn ghost" id="nmok">${icon('check')}Enregistrer</button></div>
+    <h2 class="mt">${icon('download')}Sauvegarde</h2><p class="muted">Ta progression est enregistrée dans ce navigateur (${attempted.length} réponses enregistrées). Exporte-la pour la retrouver sur un autre appareil.</p>
     <div class="setup-row"><button class="btn ghost" id="exp">${icon('download')}Exporter</button><label class="btn ghost">${icon('upload')}Importer<input type="file" id="imp" accept="application/json" hidden></label><button class="btn ghost danger" id="rst">${icon('trash-2')}Tout réinitialiser</button></div></section>`;
+  $('#nmok', view).onclick = () => { store.set({ name: $('#nm', view).value.trim() }); updateChrome(); toast('Prénom enregistré'); };
   $('#exp', view).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.export()], { type: 'application/json' })); a.download = `levier-progression-${todayISO()}.json`; a.click(); };
   $('#imp', view).onchange = async e => { try { store.import(await e.target.files[0].text()); toast('Progression importée'); render(); } catch { toast('Fichier invalide'); } };
   $('#rst', view).onclick = e => { if (e.target.closest('button').dataset.sure) { store.reset(); toast('Progression réinitialisée'); render(); } else { e.target.closest('button').dataset.sure = 1; toast('Clique encore une fois pour confirmer'); } };
@@ -634,10 +693,10 @@ function viewProgress() {
 
 // ─────────── Matières
 function viewSubjects() {
-  view.innerHTML = `<header class="page-h"><p class="eyebrow">Matières</p><h1>Tes matières</h1><p class="lead">L'appli est pensée pour grandir : chaque nouveau cours ou TD que tu partages est intégré, et de nouvelles matières peuvent être ajoutées avec le même système (cours expliqué, exercices corrigés, entraînement, quiz, fiches, suivi).</p></header>
-  <div class="chapters">${subjects.map(s => { const cur = s.id === S.id; return `<button class="chap subj ${cur ? 'cur' : ''}" data-s="${s.id}"><div class="chap-num">${s.short}</div><div class="chap-body"><h3>${s.name}</h3><p>${s.chapters.length} chapitres · ${s.exercises.length} exercices · ${s.cards.length} fiches</p><p class="src">${icon('library')}${s.sources.length} documents intégrés</p></div><span class="chap-ic">${icon(cur ? 'circle-check' : 'arrow-right')}</span></button>`; }).join('')}
-  ${upcoming.map(u => `<div class="chap subj soon"><div class="chap-num">${u.short}</div><div class="chap-body"><h3>${u.name}</h3><p>Bientôt</p></div></div>`).join('')}
-  <div class="chap subj add"><span class="chap-ic">${icon('plus')}</span><div class="chap-body"><h3>Ajouter une matière ou un cours</h3><p>Envoie tes nouveaux documents (cours, TD, corrigés) dans une conversation du projet « Masters Et Formations » : ils seront intégrés ici et l'appli se mettra à jour toute seule.</p></div></div></div>`;
+  view.innerHTML = `<header class="page-h"><div><h1>Tes matières</h1><p class="lead">Chaque nouveau cours ou TD partagé est intégré ici, avec le même système pour chaque matière.</p></div>${sticker('costume')}</header>
+  <div class="chapters">${subjects.map(s => { const cur = s.id === S.id; return `<button class="course-card" data-s="${s.id}"><div class="cc-top bg-${cur ? 'violet' : 'sky'}">${icon('sigma', 'big-ic')}<span class="chip-n">${cur ? 'Matière active' : 'Ouvrir'}</span></div><div class="cc-body"><h3>${s.name}</h3><p>${s.chapters.length} chapitres · ${s.exercises.length} exercices · ${s.cards.length} fiches · ${s.sources.length} documents</p></div></button>`; }).join('')}
+  ${upcoming.map(u => `<div class="course-card" style="opacity:.5"><div class="cc-top bg-yellow"><span class="chip-n">Bientôt</span></div><div class="cc-body"><h3>${u.name}</h3></div></div>`).join('')}
+  <div class="course-card subj-add"><div class="cc-body" style="justify-content:center;gap:10px">${sticker('explique', '')}<h3>Ajouter une matière ou un cours</h3><p>Envoie tes nouveaux documents (cours, TD, corrigés) dans une conversation du projet « Masters Et Formations ». Ils seront intégrés et l'appli se mettra à jour toute seule.</p></div></div></div>`;
   $$('[data-s]', view).forEach(b => b.onclick = () => { store.set({ subject: b.dataset.s }); S = subjects.find(s => s.id === b.dataset.s); location.hash = '#/'; render(); });
 }
 
@@ -645,12 +704,13 @@ function viewSubjects() {
 function applyTheme() {
   const t = store.get().theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   document.documentElement.dataset.theme = t;
-  $$('.theme-btn').forEach(b => b.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'));
-  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#14161c' : '#f4efe6';
+  $$('.theme-btn').forEach(b => b.innerHTML = icon(t === 'dark' ? 'sun' : 'moon') + (b.closest('.side') ? (t === 'dark' ? 'Mode clair' : 'Mode sombre') : ''));
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#111114' : '#F5F3EE';
 }
 $$('.theme-btn').forEach(b => b.onclick = () => { store.set({ theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' }); applyTheme(); });
 // Icônes de navigation
 $$('[data-ic]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.ic)));
+$$('.fab-b').forEach(el => el.innerHTML = icon('play'));
 const sheet = $('#sheet');
 $('#more-btn').onclick = () => { sheet.hidden = false; };
 sheet.addEventListener('click', e => { if (e.target.closest('a,[data-close]')) sheet.hidden = true; });
