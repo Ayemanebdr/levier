@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { mountWidgets } from './widgets.js';
 import { mascot, sticker } from './art.js';
 import { initWorkbench } from './workbench.js';
+import { initSync, onSync, info as syncInfo, createCode, joinCode, leave as leaveSync, syncNow, formatCode } from './sync.js';
 import {
   $, $$, h, esc, fmt, num, parseAnswer, check, rng, pick, shuffle, renderMath, todayISO, daysBetween, frDate,
   PER, UNIT_NOUN, UNIT_ONE, UNIT_ADJ_F, eqRate, anneesEnTexte,
@@ -224,7 +225,9 @@ function updateChrome() {
   $$('.exam-chip').forEach(c => { c.innerHTML = `${icon('calendar-days')}<b>${e.label}</b><span>Éval ${frDate(S.exam.date, { day: 'numeric', month: 'short' })}</span>`; });
   const xp = xpTotal(), L = levelOf(xp);
   $$('.me-name').forEach(n => n.textContent = store.get().name || 'Toi');
-  $$('.me-lvl').forEach(n => n.innerHTML = `${icon('star')}Niveau ${L.lvl} · ${S.short}`);
+  const si = syncInfo();
+  const sIc = !si.code ? '' : si.status === 'ok' ? `<span class="sync-ic ok" title="Synchronisé">${icon('cloud-check')}</span>` : si.status === 'connecting' ? `<span class="sync-ic" title="Synchronisation…">${icon('cloud')}</span>` : `<span class="sync-ic off" title="Hors ligne : la synchro reprendra">${icon('cloud-off')}</span>`;
+  $$('.me-lvl').forEach(n => n.innerHTML = `${icon('star')}Niveau ${L.lvl} · ${S.short}${sIc}`);
   $$('.topbar .stat.gem').forEach(n => n.innerHTML = `${icon('gem')}${xp}`);
   $$('[data-mascot]').forEach(n => { if (!n.firstChild) n.innerHTML = mascot(+n.dataset.mascot); });
 }
@@ -246,6 +249,7 @@ function viewHome() {
   <div class="hello">${mascot(58)}<div><small>${greet()} ${esc(st.name || '')} !</small><h1>On avance aujourd'hui ?</h1></div>
     <div class="stats"><span class="stat fire" title="Jours d'affilée">${icon('flame')}${sk} j</span><span class="stat gem" title="Points d'expérience">${icon('gem')}${xp} XP</span><span class="stat lvlp">${icon('star')}Niveau ${L.lvl}</span></div></div>
 
+  ${syncInfo().code ? '' : `<a class="sync-hint" href="#/suivi">${icon('refresh-ccw')}<span><b>Relie ton PC et ton téléphone</b> pour garder la même progression partout</span>${icon('chevron-right')}</a>`}
   <div class="bento">
     <div class="hero">
       <span class="pillbar">${icon('calendar-days')}${e.d > 1 ? `Évaluation dans ${e.d} jours` : e.d === 1 ? 'Évaluation demain' : e.d === 0 ? "C'est le jour J" : 'Évaluation passée'}</span>
@@ -675,6 +679,7 @@ function viewProgress() {
   const attempted = Object.entries(st.ex).filter(([k]) => k.startsWith(S.id + ':'));
   const toRedo = S.exercises.filter(e => e.questions.some((_, i) => { const x = st.ex[exKey(e.id, i)]; return x && (x.status === 'ko' || (x.revealed && x.status !== 'ok')); }));
   view.innerHTML = `<header class="page-h"><div><h1>Ta progression</h1><p class="lead">Où tu en es, ce qu'il reste à faire, et ce qu'il faut retravailler.</p></div>${sticker('graphique')}</header>
+  <section class="card sync-card" id="sync"></section>
   <section class="bento" style="align-items:start">
     <div class="hero" style="min-height:230px">${(() => { const xp = xpTotal(), L = levelOf(xp); return `<span class="pillbar">${icon('star')}Niveau ${L.lvl}</span><h2 style="font-size:2.6rem">${xp} XP</h2><p>Encore ${L.stepXp - L.into} XP pour le niveau ${L.lvl + 1}. Série actuelle : ${streak()} jour${streak() > 1 ? 's' : ''}.</p><div class="hero-foot"><div class="hero-prog">${bar(L.into / L.stepXp)}${Math.round(L.into / L.stepXp * 100)} %</div></div>${sticker('fier')}`; })()}</div>
     <div class="card"><div class="card-h"><h2>${icon('trophy')}Badges</h2><span class="more">${badgeList().filter(b => b.on).length}/${badgeList().length}</span></div><div class="badges">${badgeList().map(badgeHtml).join('')}</div></div>
@@ -693,10 +698,55 @@ function viewProgress() {
   <section class="card settings"><h2>${icon('user')}Profil</h2><div class="name-row"><input type="text" id="nm" value="${esc(st.name || '')}" placeholder="Ton prénom"><button class="btn ghost" id="nmok">${icon('check')}Enregistrer</button></div>
     <h2 class="mt">${icon('download')}Sauvegarde</h2><p class="muted">Ta progression est enregistrée dans ce navigateur (${attempted.length} réponses enregistrées). Exporte-la pour la retrouver sur un autre appareil.</p>
     <div class="setup-row"><button class="btn ghost" id="exp">${icon('download')}Exporter</button><label class="btn ghost">${icon('upload')}Importer<input type="file" id="imp" accept="application/json" hidden></label><button class="btn ghost danger" id="rst">${icon('trash-2')}Tout réinitialiser</button></div></section>`;
+  renderSyncCard($('#sync', view));
+  if (location.hash.includes('sync')) setTimeout(() => $('#sync', view)?.scrollIntoView({ behavior: 'smooth' }), 80);
   $('#nmok', view).onclick = () => { store.set({ name: $('#nm', view).value.trim() }); updateChrome(); toast('Prénom enregistré'); };
   $('#exp', view).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.export()], { type: 'application/json' })); a.download = `levier-progression-${todayISO()}.json`; a.click(); };
   $('#imp', view).onchange = async e => { try { store.import(await e.target.files[0].text()); toast('Progression importée'); render(); } catch { toast('Fichier invalide'); } };
   $('#rst', view).onclick = e => { if (e.target.closest('button').dataset.sure) { store.reset(); toast('Progression réinitialisée'); render(); } else { e.target.closest('button').dataset.sure = 1; toast('Clique encore une fois pour confirmer'); } };
+}
+
+// ─────────── Synchronisation
+function renderSyncCard(el) {
+  if (!el) return;
+  const si = syncInfo();
+  const when = si.lastSync ? new Date(si.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const st = { ok: ['ok', 'Synchronisé', 'cloud-check'], connecting: ['wait', 'Synchronisation…', 'cloud'], offline: ['off', 'Hors ligne : reprise automatique', 'cloud-off'], error: ['off', 'Connexion impossible pour le moment', 'cloud-off'] }[si.status] || ['off', '', 'cloud-off'];
+  el.innerHTML = si.code ? `
+    <div class="sync-grid">
+      <div><h2>${icon('refresh-ccw')}PC ↔ téléphone</h2>
+        <p class="sync-status ${st[0]}">${icon(st[2])}${st[1]}${si.status === 'ok' && when ? ` · ${when}` : ''}</p>
+        <p class="muted small">Tout ce que tu fais ici (cours lus, exercices, quiz, fiches, brouillons…) est envoyé en ligne et récupéré sur tes autres appareils.</p>
+        <div class="setup-row"><button class="btn ghost sm" id="sy-now">${icon('refresh-cw')}Synchroniser</button><button class="btn ghost sm" id="sy-leave">${icon('log-out')}Déconnecter cet appareil</button></div></div>
+      <div class="sync-code"><span>Ton code de synchronisation</span><b>${formatCode(si.code)}</b><button class="btn sm" id="sy-copy">${icon('copy')}Copier</button>
+        <small>Sur ton autre appareil : <b>Progression → J'ai déjà un code</b>. Garde-le pour toi : il donne accès à ta progression.</small></div>
+    </div>` : `
+    <div class="sync-grid">
+      <div><h2>${icon('refresh-ccw')}PC ↔ téléphone</h2>
+        <p>Connecte tes appareils pour retrouver la même progression partout : tu avances sur le PC, tu continues sur le téléphone.</p>
+        <ol class="sync-steps"><li>Sur l'appareil où tu as le plus avancé, clique <b>Créer mon code</b>.</li><li>Sur l'autre, ouvre Levier, va dans <b>Progression</b> et tape ce code.</li></ol>
+        <button class="btn big" id="sy-create">${icon('cloud')}Créer mon code</button></div>
+      <div class="sync-join"><span>J'ai déjà un code</span><input id="sy-code" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX"><button class="btn violet" id="sy-join">${icon('link')}Connecter cet appareil</button><small id="sy-err" class="muted"></small></div>
+    </div>`;
+  const busy = (b, on) => { if (b) { b.disabled = on; } };
+  $('#sy-create', el)?.addEventListener('click', async e => {
+    busy(e.currentTarget, true);
+    try { await createCode(); toast(`${icon('cloud-check')}Code créé : ta progression est en ligne`); } catch (err) { console.warn(err); toast('Impossible de se connecter. Vérifie ta connexion.'); }
+    renderSyncCard(el); updateChrome();
+  });
+  $('#sy-join', el)?.addEventListener('click', async e => {
+    const b = e.currentTarget; busy(b, true); $('#sy-err', el).textContent = 'Connexion…';
+    try { await joinCode($('#sy-code', el).value); toast(`${icon('cloud-check')}Appareil connecté : progression récupérée`); render(); }
+    catch (err) { $('#sy-err', el).textContent = err.message || 'Connexion impossible'; busy(b, false); }
+  });
+  $('#sy-code', el)?.addEventListener('keydown', e => { if (e.key === 'Enter') $('#sy-join', el).click(); });
+  $('#sy-copy', el)?.addEventListener('click', () => { navigator.clipboard?.writeText(formatCode(si.code)); toast('Code copié'); });
+  $('#sy-now', el)?.addEventListener('click', () => syncNow());
+  $('#sy-leave', el)?.addEventListener('click', e => {
+    const b = e.currentTarget;
+    if (b.dataset.sure) { leaveSync(); renderSyncCard(el); updateChrome(); toast('Appareil déconnecté (ta progression reste ici et en ligne)'); }
+    else { b.dataset.sure = 1; b.classList.add('danger'); toast('Clique encore pour déconnecter cet appareil'); }
+  });
 }
 
 // ─────────── Matières
@@ -723,6 +773,15 @@ const sheet = $('#sheet');
 $('#more-btn').onclick = () => { sheet.hidden = false; };
 sheet.addEventListener('click', e => { if (e.target.closest('a,[data-close]')) sheet.hidden = true; });
 wb = initWorkbench();
+initSync();
+onSync(() => { updateChrome(); const c = $('#sync'); if (c && !c.contains(document.activeElement)) renderSyncCard(c); });
+window.addEventListener('levier:remote-applied', () => {
+  wb.reload();
+  const typing = document.activeElement && view.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  const running = $('.train-run, .exam', view);
+  if (!typing && !running) render(); else updateChrome();
+  toast(`${icon('cloud-check')}Progression mise à jour depuis ton autre appareil`);
+});
 applyTheme();
 window.addEventListener('hashchange', () => {
   // Les liens #/cours/x/y qui ne changent que la section : défilement sans re-rendu

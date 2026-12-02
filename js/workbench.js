@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 
 const NKEY = 'levier.notes', CKEY = 'levier.calc', UKEY = 'levier.wb';
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* plein */ } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* plein */ } if (k !== UKEY) window.dispatchEvent(new Event('levier:local-change')); };
 
 let notes = load(NKEY, {});           // contexte -> texte
 let hist = load(CKEY, []);            // [{ e, v }]
@@ -214,6 +214,12 @@ Clique un résultat pour le copier."></textarea>
   renderHist(); apply();
 
   return {
+    /** Recharge brouillons et historique après une synchronisation */
+    reload() {
+      notes = load(NKEY, {}); hist = load(CKEY, []); ans = hist[0]?.v ?? ans;
+      if (document.activeElement !== ta) ta.value = notes[ctx] || '';
+      renderHist(); if (!wb.hidden) renderSheet();
+    },
     /** À appeler à chaque changement de page */
     setContext(key, label, enabled) {
       fab.hidden = !enabled;

@@ -23,11 +23,12 @@ try { state = Object.assign(empty(), JSON.parse(localStorage.getItem(KEY) || '{}
 catch { state = empty(); }
 
 const listeners = new Set();
-export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+export const onChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
-function save() {
+function save(meta = {}) {
+  if (!meta.remote) state.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* stockage plein ou privé */ }
-  listeners.forEach(fn => fn(state));
+  listeners.forEach(fn => fn(state, meta));
 }
 function bump() {
   const d = todayISO();
@@ -81,6 +82,10 @@ export const store = {
     p[taskId] = !p[taskId];
     save();
   },
+  /** Remplace l'état par celui venu d'un autre appareil (sans le renvoyer) */
+  replace(next, meta = { remote: true }) { const theme = state.theme; state = Object.assign(empty(), next, { theme }); save(meta); },
+  /** Signale un changement hors du store (brouillon, calculatrice) */
+  touch() { save(); },
   export() { return JSON.stringify(state, null, 2); },
   import(json) { state = Object.assign(empty(), JSON.parse(json)); save(); },
   reset() { const theme = state.theme; state = empty(); state.theme = theme; save(); },
