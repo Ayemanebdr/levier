@@ -1,6 +1,6 @@
 // Service worker : hors-ligne + mise à jour automatique.
 // Incrémenter VERSION à chaque publication pour proposer la nouvelle version.
-const VERSION = 'levier-2026-12-02-2';
+const VERSION = 'levier-2026-12-02-3';
 const CORE = ['./', './index.html', './css/app.css', './manifest.webmanifest', './favicon.svg'];
 
 self.addEventListener('install', e => {

@@ -647,7 +647,7 @@ input[type=range] { accent-color: var(--violet); width: 100%; }
 /* ═════════ Atelier : calculatrice + brouillon ═════════ */
 .wb-fab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 35; display: flex; flex-direction: column; gap: 8px; }
 @media (min-width: 901px) {
-  .wb-fab button { flex-direction: column; gap: 4px; padding: 12px 8px 10px 10px; border-radius: 16px 0 0 16px; border-right: 0; font-size: .66rem; width: 62px; box-shadow: -3px 3px 0 var(--line); }
+  .wb-fab button { flex-direction: column; gap: 4px; padding: 12px 8px 10px 10px; border-radius: 16px 0 0 16px; border-right: 0; font-size: .68rem; width: 76px; align-items: center; box-shadow: -3px 3px 0 var(--line); }
   .wb-fab button:hover { transform: translateX(-3px); box-shadow: -3px 3px 0 var(--line); }
   .wb-fab .ic { width: 22px; height: 22px; }
 }
