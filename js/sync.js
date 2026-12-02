@@ -85,7 +85,7 @@ function mergeNotes(a, b) {
 
 // ── Connexion
 async function open(code) {
-  if (!F) F = await import('../vendor/firebase.js');
+  if (!F) F = await import('../vendor/firebase.js?v=2');
   if (!db) {
     const app = F.initializeApp(CONFIG, 'levier');
     db = F.initializeFirestore(app, {});

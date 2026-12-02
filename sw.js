@@ -1,6 +1,6 @@
 // Service worker : hors-ligne + mise à jour automatique.
 // Incrémenter VERSION à chaque publication pour proposer la nouvelle version.
-const VERSION = 'levier-2026-12-02-4';
+const VERSION = 'levier-2026-12-02-5';
 const CORE = ['./', './index.html', './css/app.css', './manifest.webmanifest', './favicon.svg'];
 
 self.addEventListener('install', e => {
@@ -16,8 +16,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const isStatic = /\/(vendor|fonts|icons)\//.test(req.url);
   if (isStatic) {
-    e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return res; })));
+    e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { if (res.ok) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return res; })));
     return;
   }
-  e.respondWith(fetch(req).then(res => { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); return res; }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+  e.respondWith(fetch(req).then(res => { if (res.ok) { const cp = res.clone(); caches.open(VERSION).then(c => c.put(req, cp)); } return res; }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
 });
