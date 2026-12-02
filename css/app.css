@@ -755,3 +755,15 @@ body.wb-open .wb-fab { right: 384px; }
 .sync-hint > .ic:first-child { width: 34px; height: 34px; padding: 7px; border-radius: 50%; background: var(--sky); color: #121212; border: 1.5px solid var(--line); }
 .sync-hint span { flex: 1; }
 .sync-hint:hover { background: var(--lime); color: #121212; }
+
+/* ═════════ Comportement d'appli sur mobile : pas de zoom, rien ne dépasse ═════════ */
+html { touch-action: pan-x pan-y; }
+.grid-2 > *, .bento > *, .sync-grid > *, .course > *, .lesson { min-width: 0; }
+@media (max-width: 900px) {
+  html, body { overflow-x: hidden; }
+  input, select, textarea, #wb-ta { font-size: 16px !important; }
+  .lsec p, .lsec li, .w-steps p, .steps-list li, .exemple .steps li, #tout p, .sol p, .statement, .formulaire dd { overflow-x: auto; overflow-y: hidden; }
+  .prog { white-space: nowrap; }
+  .card { overflow: hidden; }
+  .card .tbl { margin-left: 0; margin-right: 0; }
+}
