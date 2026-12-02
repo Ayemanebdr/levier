@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { icon } from './icons.js';
 import { mountWidgets } from './widgets.js';
 import { mascot, sticker } from './art.js';
+import { initWorkbench } from './workbench.js';
 import {
   $, $$, h, esc, fmt, num, parseAnswer, check, rng, pick, shuffle, renderMath, todayISO, daysBetween, frDate,
   PER, UNIT_NOUN, UNIT_ONE, UNIT_ADJ_F, eqRate, anneesEnTexte,
@@ -11,7 +12,8 @@ import {
 
 const view = $('#view');
 let S = subjects.find(s => s.id === store.get().subject) || subjects[0];
-let cleanup = null; // fonction de nettoyage de la vue courante (timers…)
+let cleanup = null;
+let wb = null; // fonction de nettoyage de la vue courante (timers…)
 
 // ════════════════════════════ Calculs de progression ════════════════════════════
 const chap = id => S.chapters.find(c => c.id === id);
@@ -205,6 +207,12 @@ function render() {
   view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
   fn(...parts.slice(1));
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === (parts[0] || '')));
+  // Calculatrice + brouillon : disponibles là où l'on calcule
+  const r0 = parts[0] || '', ex = r0 === 'exercices' && parts[1] && S.exercises.find(x => x.id === parts[1].split('?')[0]);
+  const enabled = !!(ex || ['entrainement', 'defi', 'examen'].includes(r0) || (r0 === 'quiz' && parts[1]) || (r0 === 'cours' && parts[1]));
+  const key = ex ? `${S.id}:ex:${ex.id}` : r0 === 'cours' ? `${S.id}:cours:${parts[1]}` : `${S.id}:${r0}`;
+  const label = ex ? `${S.sets[ex.set].short} ${ex.num}` : r0 === 'cours' ? (chap(parts[1])?.title || '') : r0 === 'examen' ? 'Examen blanc' : r0 === 'quiz' ? 'Quiz' : 'Entraînement';
+  wb?.setContext(key, label, enabled);
   $('#more-btn')?.classList.toggle('active', ['fiches', 'quiz', 'examen', 'outils', 'suivi', 'matieres'].includes(parts[0]));
   renderMath(view);
   mountWidgets(view);
@@ -714,6 +722,7 @@ $$('.fab-b').forEach(el => el.innerHTML = icon('play'));
 const sheet = $('#sheet');
 $('#more-btn').onclick = () => { sheet.hidden = false; };
 sheet.addEventListener('click', e => { if (e.target.closest('a,[data-close]')) sheet.hidden = true; });
+wb = initWorkbench();
 applyTheme();
 window.addEventListener('hashchange', () => {
   // Les liens #/cours/x/y qui ne changent que la section : défilement sans re-rendu

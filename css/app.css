@@ -643,3 +643,87 @@ input[type=range] { accent-color: var(--violet); width: 100%; }
 .quiz-card { position: relative; }
 .qstk { position: absolute; right: 16px; top: -46px; width: 96px; }
 @media (max-width: 560px) { .qstk { width: 70px; top: -34px; right: 8px; } }
+
+/* ═════════ Atelier : calculatrice + brouillon ═════════ */
+.wb-fab { position: fixed; right: 22px; bottom: 22px; z-index: 35; display: flex; gap: 8px; }
+.wb-fab button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 800; font-size: .9rem; cursor: pointer; box-shadow: var(--pop); transition: transform .1s, box-shadow .1s; }
+.wb-fab button:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--line); }
+.wb-fab button:first-child { background: var(--yellow); color: #121212; }
+.wb-fab button.on { background: var(--violet); color: #fff; }
+.wb-fab .ic { width: 19px; height: 19px; }
+
+.wb { position: fixed; top: 14px; right: 14px; bottom: 14px; width: 370px; z-index: 36; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r); box-shadow: var(--pop-lg); display: flex; flex-direction: column; overflow: hidden; animation: wbin .25s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes wbin { from { opacity: 0; transform: translateX(24px); } }
+body.wb-open .view { margin-right: 398px; }
+body.wb-open .wb-fab { right: 404px; }
+.wb-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; border-bottom: 1.5px solid var(--line); background: var(--surface-2); }
+.wb-head .seg { margin: 0; flex: 1; }
+.wb-head .seg button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: .82rem; }
+.wb-head .seg .ic { width: 15px; height: 15px; }
+.wb-close { width: 34px; height: 34px; }
+.wb section { display: none; }
+.wb[data-mode=calc] .wb-calc, .wb[data-mode=both] .wb-calc { display: block; }
+.wb[data-mode=notes] .wb-notes, .wb[data-mode=both] .wb-notes { display: flex; }
+.wb[data-mode=calc] .wb-calc { flex: 1; overflow-y: auto; }
+
+.wb-calc { padding: 12px; border-bottom: 1.5px solid var(--line-soft); flex: none; }
+.wb-screen { background: #17171c; color: #f4f2ec; border-radius: 16px; padding: 10px 12px 10px; margin-bottom: 10px; border: 1.5px solid var(--line); }
+.wb-hist { display: grid; gap: 1px; margin-bottom: 4px; }
+.wb-hist button { display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; color: #9c9aa3; font-size: .76rem; padding: 1px 2px; cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.wb-hist button:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.wb-hist span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-hist b { font-weight: 700; color: #cfcdd6; white-space: nowrap; }
+#wb-in { width: 100%; background: transparent; border: 0; color: #fff; font: 700 1.25rem var(--f-b); font-variant-numeric: tabular-nums; padding: 4px 2px; outline: none; border-radius: 0; text-align: right; }
+#wb-in::placeholder { color: #6f6d77; font-size: .9rem; font-weight: 500; }
+.wb-out { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+#wb-prev { flex: 1; text-align: right; font: 800 1.05rem var(--f-d); font-variant-numeric: tabular-nums; color: var(--lime); overflow-wrap: anywhere; }
+#wb-prev.pend { color: #6f6d77; } #wb-prev.err { color: #ff8a80; font: 600 .8rem var(--f-b); }
+.wb-send { display: inline-flex; align-items: center; gap: 4px; flex: none; background: var(--violet); color: #fff; border: 1.5px solid #000; border-radius: 99px; padding: 4px 10px; font-weight: 800; font-size: .75rem; cursor: pointer; }
+.wb-send .ic { width: 14px; height: 14px; }
+.wb-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.k { height: 44px; border-radius: 13px; border: 1.5px solid var(--line); background: var(--surface); font: 700 1.05rem var(--f-b); cursor: pointer; box-shadow: 0 2px 0 var(--line); transition: transform .06s, box-shadow .06s; color: var(--ink); }
+.k:active { transform: translateY(2px); box-shadow: 0 0 0 var(--line); }
+.k.fn { background: var(--surface-2); font-size: .9rem; }
+.k.op { background: var(--violet-s); color: var(--violet-d); font-size: 1.2rem; }
+[data-theme=dark] .k.op { color: var(--violet); }
+.k.eq { grid-column: 1 / -1; background: var(--lime); color: #121212; font-size: 1.2rem; height: 46px; }
+
+.wb-notes { flex: 1; flex-direction: column; min-height: 0; padding: 10px 12px 12px; gap: 8px; }
+.wb-nhead { display: flex; align-items: center; gap: 8px; }
+.wb-nhead b { font-family: var(--f-d); }
+.wb-ctx { font-size: .74rem; font-weight: 700; color: var(--ink-3); background: var(--surface-2); padding: 2px 8px; border-radius: 99px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.wb-ctx:empty { display: none; }
+.wb-tpl { margin-left: auto; position: relative; }
+.wb-tpl summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: .8rem; font-weight: 800; padding: 5px 10px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--yellow-s); }
+.wb-tpl summary::-webkit-details-marker { display: none; }
+.wb-tpl summary .ic { width: 14px; height: 14px; }
+.wb-tpl > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: 260px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--pop); display: grid; gap: 2px; }
+.wb-tpl > div button { display: grid; text-align: left; gap: 1px; padding: 7px 9px; border: 0; background: none; border-radius: 10px; cursor: pointer; }
+.wb-tpl > div button:hover { background: var(--violet-s); }
+.wb-tpl b { font-size: .8rem; } .wb-tpl code { font-size: .74rem; background: none; padding: 0; color: var(--ink-2); }
+.wb-nhead .btn.sm { padding: 5px 8px; }
+.wb-nhead .btn.danger { background: var(--coral); color: #fff; }
+.wb-sheet { flex: 1; min-height: 120px; display: grid; grid-template-columns: 1fr auto; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); background-image: repeating-linear-gradient(transparent 0 25px, var(--line-soft) 25px 26px); background-position: 0 9px; }
+#wb-ta { border: 0; outline: none; resize: none; background: transparent; color: var(--ink); font: 600 .92rem/26px var(--f-b); font-variant-numeric: tabular-nums; padding: 10px 6px 10px 12px; white-space: pre; overflow: auto; min-width: 0; }
+#wb-ta::placeholder { color: var(--ink-3); font-weight: 500; }
+.wb-res { overflow: hidden; padding: 10px 8px 10px 0; min-width: 72px; max-width: 150px; }
+.wb-res .r { height: 26px; display: flex; align-items: center; justify-content: flex-end; }
+.wb-res button { border: 1.5px solid var(--line); background: var(--lime); color: #121212; border-radius: 99px; padding: 0 8px; height: 21px; font: 800 .74rem var(--f-b); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.wb-res button.copied { background: var(--violet); color: #fff; }
+.ans.filled { animation: pop .4s; box-shadow: 0 0 0 4px var(--lime); }
+
+@media (max-width: 1180px) { .wb { width: 340px; } body.wb-open .view { margin-right: 368px; } body.wb-open .wb-fab { right: 374px; } }
+@media (max-width: 900px) {
+  .desk { display: none !important; }
+  .wb-fab { right: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); gap: 6px; }
+  .wb-fab button { padding: 10px 12px; }
+  .wb-fab span { display: none; }
+  body.wb-open .wb-fab { display: none; }
+  .wb { top: auto; left: 10px; right: 10px; width: auto; bottom: calc(92px + env(safe-area-inset-bottom)); height: min(56vh, 470px); animation-name: wbup; border-radius: 24px; }
+  @keyframes wbup { from { opacity: 0; transform: translateY(30px); } }
+  body.wb-open .view { margin-right: 0; padding-bottom: calc(120px + min(56vh, 470px)); }
+  .wb-calc { padding: 10px; } .wb-screen { padding: 8px 12px; margin-bottom: 8px; } .wb-keys { gap: 6px; } .k.eq { height: 42px; }
+  .wb-hist button:nth-child(-n+2) { display: none; }
+  .k { height: 38px; }
+}
+@media print { .wb, .wb-fab { display: none !important; } }
