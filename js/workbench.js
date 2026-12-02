@@ -35,7 +35,7 @@ export function initWorkbench() {
   const root = document.createElement('div');
   root.innerHTML = `
   <div class="wb-fab" id="wb-fab" hidden>
-    <button type="button" data-open="calc" title="Calculatrice (Alt+C)">${icon('calculator')}<span>Calculatrice</span></button>
+    <button type="button" data-open="calc" title="Calculatrice (Alt+C)">${icon('calculator')}<span>Calcul</span></button>
     <button type="button" data-open="notes" title="Brouillon (Alt+B)">${icon('pencil-ruler')}<span>Brouillon</span></button>
   </div>
   <aside class="wb" id="wb" hidden aria-label="Atelier de calcul">

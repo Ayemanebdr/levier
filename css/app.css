@@ -645,7 +645,12 @@ input[type=range] { accent-color: var(--violet); width: 100%; }
 @media (max-width: 560px) { .qstk { width: 70px; top: -34px; right: 8px; } }
 
 /* ═════════ Atelier : calculatrice + brouillon ═════════ */
-.wb-fab { position: fixed; right: 22px; bottom: 22px; z-index: 35; display: flex; gap: 8px; }
+.wb-fab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 35; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 901px) {
+  .wb-fab button { flex-direction: column; gap: 4px; padding: 12px 8px 10px 10px; border-radius: 16px 0 0 16px; border-right: 0; font-size: .66rem; width: 62px; box-shadow: -3px 3px 0 var(--line); }
+  .wb-fab button:hover { transform: translateX(-3px); box-shadow: -3px 3px 0 var(--line); }
+  .wb-fab .ic { width: 22px; height: 22px; }
+}
 .wb-fab button { display: inline-flex; align-items: center; gap: 8px; padding: 11px 16px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 800; font-size: .9rem; cursor: pointer; box-shadow: var(--pop); transition: transform .1s, box-shadow .1s; }
 .wb-fab button:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--line); }
 .wb-fab button:first-child { background: var(--yellow); color: #121212; }
@@ -655,7 +660,7 @@ input[type=range] { accent-color: var(--violet); width: 100%; }
 .wb { position: fixed; top: 14px; right: 14px; bottom: 14px; width: 370px; z-index: 36; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r); box-shadow: var(--pop-lg); display: flex; flex-direction: column; overflow: hidden; animation: wbin .25s cubic-bezier(.2, .8, .2, 1) both; }
 @keyframes wbin { from { opacity: 0; transform: translateX(24px); } }
 body.wb-open .view { margin-right: 398px; }
-body.wb-open .wb-fab { right: 404px; }
+body.wb-open .wb-fab { right: 384px; }
 .wb-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; border-bottom: 1.5px solid var(--line); background: var(--surface-2); }
 .wb-head .seg { margin: 0; flex: 1; }
 .wb-head .seg button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: .82rem; }
@@ -712,10 +717,10 @@ body.wb-open .wb-fab { right: 404px; }
 .wb-res button.copied { background: var(--violet); color: #fff; }
 .ans.filled { animation: pop .4s; box-shadow: 0 0 0 4px var(--lime); }
 
-@media (max-width: 1180px) { .wb { width: 340px; } body.wb-open .view { margin-right: 368px; } body.wb-open .wb-fab { right: 374px; } }
+@media (max-width: 1180px) { .wb { width: 340px; } body.wb-open .view { margin-right: 368px; } body.wb-open .wb-fab { right: 354px; } }
 @media (max-width: 900px) {
   .desk { display: none !important; }
-  .wb-fab { right: 14px; bottom: calc(96px + env(safe-area-inset-bottom)); gap: 6px; }
+  .wb-fab { right: 14px; top: auto; transform: none; flex-direction: row; bottom: calc(96px + env(safe-area-inset-bottom)); gap: 6px; }
   .wb-fab button { padding: 10px 12px; }
   .wb-fab span { display: none; }
   body.wb-open .wb-fab { display: none; }
