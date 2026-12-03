@@ -4,6 +4,7 @@ import ex from './exercices.js';
 import quiz from './quiz.js';
 import fiches from './fiches.js';
 import { notions, generators } from './generateurs.js';
+import { pick } from '../../js/util.js';
 
 export default {
   id: 'maths-fi',
@@ -25,4 +26,22 @@ export default {
   cards: fiches,
   notions,
   generators,
+  icon: 'sigma',
+  color: 'orange',
+  mainSet: 'td',
+  weights: { interets: 2 },
+  focus: { label: 'Tout « Intérêts composés »', chapters: ['interets'] },
+  retryTip: 'Vérifie les unités (taux et durée) et réessaie.',
+  examRules: ['Durée conseillée : <b>60 minutes</b> (chrono affiché).', 'Calculatrice autorisée — utilise la tienne, comme le jour J.', 'Arrondis à 2 décimales (3 pour les petits taux).', "Un écart d'arrondi est accepté, comme par un correcteur."],
+  examBlueprint: r => ['taux-eq', 'valeur-acquise', 'trouver-t', 'trouver-n', 'actualisation', 'probleme', 'pct-moyen', pick(r, ['suites', 'pct-global', 'second-degre'])],
+  plan: [
+    { id: 't1', title: "Rappels d'algèbre", items: [['Lire le chapitre 1', '#/cours/rappels'], ['Exercices Rappels I.1 à I.6', '#/exercices?set=rappels'], ['Quiz chapitre 1', '#/quiz/rappels']] },
+    { id: 't2', title: 'Pourcentages & suites', items: [['Lire les chapitres 2 et 3', '#/cours/pourcentages'], ['Exercices II et III des rappels', '#/exercices?set=rappels'], ['Quiz pourcentages + suites', '#/quiz/pourcentages']] },
+    { id: 't3', title: 'Valeur acquise & taux équivalents', items: [['Lire Intérêts composés §1 à 4', '#/cours/interets'], ['TD I et II + exemples du cours', '#/exercices/td1'], ['10 questions « Taux équivalents »', '#/entrainement/taux-eq']] },
+    { id: 't4', title: 'Trouver t, n et actualiser', items: [['Lire §5 et 6', '#/cours/interets/ic-applications'], ['TD III, IV, VII', '#/exercices/td3'], ['Entraînement « Trouver la durée »', '#/entrainement/trouver-n']] },
+    { id: 't5', title: 'Les problèmes du TD', items: [['Lire la méthode §7', '#/cours/interets/ic-problemes'], ['TD V, VI, VIII, IX', '#/exercices/td5'], ['Bonus B6 à B8', '#/exercices/b6']] },
+    { id: 't6', title: 'Mélange & automatismes', items: [['Entraînement mixte (20 questions)', '#/entrainement'], ['Quiz Intérêts composés', '#/quiz/interets'], ['Fiches mémo : toutes', '#/fiches']] },
+    { id: 't7', title: 'Examen blanc', items: [['Examen blanc chronométré', '#/examen'], ['Revoir les erreurs', '#/suivi'], ['Fiches à revoir', '#/fiches']] },
+  ],
+  dayJ: [['Relire le formulaire (10 min)', '#/fiches/formulaire'], ['Calculatrice : vérifier les parenthèses', '#/cours/rappels/r-calculatrice']],
 };

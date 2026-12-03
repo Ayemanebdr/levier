@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { mountWidgets } from './widgets.js';
 import { mascot, sticker } from './art.js';
 import { initWorkbench } from './workbench.js';
+import { viewToolsCompta } from './tools-compta.js';
 import { initSync, onSync, info as syncInfo, createCode, joinCode, leave as leaveSync, syncNow, formatCode } from './sync.js';
 import {
   $, $$, h, esc, fmt, num, parseAnswer, check, rng, pick, shuffle, renderMath, todayISO, daysBetween, frDate,
@@ -37,7 +38,9 @@ function chapterStats(c) {
   const qz = (st.quiz[`${S.id}:${c.id}`] || []).reduce((m, r) => Math.max(m, r.score / r.total), 0);
   const ns = S.notions.filter(n => n.chapter === c.id);
   const tr = ns.length ? ns.reduce((a, n) => a + notionScore(n.id), 0) / ns.length : 0;
-  const mastery = 0.15 * read + 0.35 * exr + 0.2 * qz + 0.3 * tr;
+  // pondération renormalisée sur les composantes qui existent pour ce chapitre
+  const parts = [[0.15, read, true], [0.35, exr, qTot > 0], [0.2, qz, (S.quiz[c.id] || []).length > 0], [0.3, tr, ns.length > 0]].filter(x => x[2]);
+  const mastery = parts.reduce((a, x) => a + x[0] * x[1], 0) / parts.reduce((a, x) => a + x[0], 0);
   return { read, exr, qOk, qTot, qz, tr, mastery };
 }
 function notionScore(id) {
@@ -48,7 +51,7 @@ function notionScore(id) {
 }
 function globalMastery() {
   let w = 0, s = 0;
-  S.chapters.forEach(c => { const k = c.id === 'interets' ? 2 : 1; w += k; s += k * chapterStats(c).mastery; });
+  S.chapters.forEach(c => { const k = S.weights?.[c.id] || 1; w += k; s += k * chapterStats(c).mastery; });
   return w ? s / w : 0;
 }
 const pctTxt = x => Math.round(x * 100) + ' %';
@@ -79,7 +82,7 @@ function badgeList() {
   const fullChap = S.chapters.some(c => c.sections.every(x => st.read[`${S.id}:${x.id}`]));
   const allRead = S.chapters.every(c => c.sections.every(x => st.read[`${S.id}:${x.id}`]));
   const perfect = Object.entries(st.quiz).some(([k, a]) => mine(k) && a.some(r => r.score === r.total));
-  const tdDone = S.exercises.filter(e => e.set === 'td').every(e => exStatus(e).complete);
+  const tdDone = S.exercises.some(e => e.set === S.mainSet) && S.exercises.filter(e => e.set === S.mainSet).every(e => exStatus(e).complete);
   const trained = Object.entries(st.train).filter(([k]) => mine(k)).reduce((a, [, t]) => a + t.total, 0);
   const cards = Object.entries(st.cards).filter(([k, c]) => mine(k) && c.box >= 3).length;
   const best = st.exams.filter(e => e.subject === S.id).reduce((m, e) => Math.max(m, e.note20), 0);
@@ -114,9 +117,13 @@ function toast(msg) {
   const t = h(`<div class="toast">${msg}</div>`);
   document.body.append(t); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3200);
 }
+/** Date d'évaluation : celle choisie par l'utilisateur, sinon celle de la matière (peut être absente) */
+function examDate() { return store.get().examDates?.[S.id] || S.exam?.date || null; }
 function examInfo() {
-  const d = daysBetween(todayISO(), S.exam.date);
-  return { d, label: d > 1 ? `J−${d}` : d === 1 ? 'Demain' : d === 0 ? "Aujourd'hui" : 'Passée' };
+  const date = examDate();
+  if (!date) return { d: null, date: null, label: 'Pas de date' };
+  const d = daysBetween(todayISO(), date);
+  return { d, date, label: d > 1 ? `J−${d}` : d === 1 ? 'Demain' : d === 0 ? "Aujourd'hui" : 'Passée' };
 }
 
 /**
@@ -127,7 +134,8 @@ function questionBlock(q, opts = {}) {
   const el = h(`<div class="q">
     <div class="q-label">${opts.number ? `<span class="q-n">${opts.number}</span>` : ''}<div>${q.label}</div></div>
     <div class="q-row">
-      <div class="ans"><input type="text" inputmode="decimal" autocomplete="off" placeholder="Ta réponse"><span class="unit">${esc(q.unit === '%' ? '%' : q.unit === '€' ? '€' : q.unit || '')}</span></div>
+      ${q.kind === 'choice' ? `<div class="choices" role="radiogroup">${q.options.map((o, i) => `<button type="button" class="choice" data-c="${i}" role="radio" aria-checked="false">${o}</button>`).join('')}<input type="hidden"></div>`
+      : `<div class="ans ${q.kind === 'compte' ? 'acc' : ''}"><input type="text" inputmode="${q.kind === 'compte' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="${q.kind === 'compte' ? 'N° de compte' : 'Ta réponse'}"><span class="unit">${esc(q.unit === '%' ? '%' : q.unit === '€' ? '€' : q.unit || '')}</span></div>`}
       ${opts.exam ? '' : `<button class="btn" data-a="check">${icon('check')}Vérifier</button>
       ${q.hint ? `<button class="btn ghost" data-a="hint">${icon('lightbulb')}Indice</button>` : ''}
       <button class="btn ghost" data-a="sol">${icon('eye')}Correction</button>`}
@@ -152,15 +160,26 @@ function questionBlock(q, opts = {}) {
     if (!revealed) { revealed = true; showStep(false); if (opts.key) store.markRevealed(opts.key); if (!solved && opts.onResult) opts.onResult('revealed', false); }
   };
   const doCheck = () => {
-    const v = parseAnswer(inp.value);
-    if (!isFinite(v)) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Tape un nombre (ex. 6,52 ou 10648,89).`; return null; }
+    let st;
+    if (q.kind === 'choice') {
+      const v = parseInt(inp.value, 10);
+      if (!isFinite(v)) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Choisis une réponse.`; return null; }
+      st = v === q.answer ? 'ok' : 'ko';
+    } else if (q.kind === 'compte') {
+      const v = inp.value.replace(/\D/g, '');
+      if (!v) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Tape un numéro de compte (ex. 607 ou 607000).`; return null; }
+      st = checkCompte(v, q.answer);
+    } else {
+      const v = parseAnswer(inp.value);
+      if (!isFinite(v)) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Tape un nombre (ex. 6,52 ou 10648,89).`; return null; }
+      st = check(v, q.answer, { decimals: q.decimals ?? 2, rel: q.rel ?? 0.004 });
+    }
     tries++;
-    const st = check(v, q.answer, { decimals: q.decimals ?? 2, rel: q.rel ?? 0.004 });
     if (opts.exam) return st;
     el.classList.remove('ok', 'close', 'ko'); el.classList.add(st);
     if (st === 'ok') fb.innerHTML = `${icon('circle-check')}<span><b>Exact !</b> ${tries === 1 ? 'Du premier coup.' : ''}</span>`;
-    else if (st === 'close') fb.innerHTML = `${icon('circle-check')}<span><b>Juste</b> — petit écart d'arrondi. Valeur précise : ${fmtAnswer(q)}.</span>`;
-    else fb.innerHTML = `${icon('circle-x')}<span><b>Pas encore.</b> ${tries >= 2 ? 'Regarde l\'indice ou la première étape de la correction.' : 'Vérifie les unités (taux et durée) et réessaie.'}</span>`;
+    else if (st === 'close') fb.innerHTML = q.kind === 'compte' ? `${icon('circle-check')}<span><b>Bonne famille de compte</b> — le compte précis attendu : ${fmtAnswer(q)}.</span>` : `${icon('circle-check')}<span><b>Juste</b> — petit écart d'arrondi. Valeur précise : ${fmtAnswer(q)}.</span>`;
+    else fb.innerHTML = `${icon('circle-x')}<span><b>Pas encore.</b> ${tries >= 2 ? 'Regarde l\'indice ou la première étape de la correction.' : S.retryTip || 'Vérifie les unités (taux et durée) et réessaie.'}</span>`;
     fb.className = 'fb ' + st;
     if (opts.key) store.recordExercise(opts.key, st, revealed);
     if ((st === 'ok' || st === 'close') && !solved) { solved = true; if (!revealed) { const pop = h(`<span class="xp-pop">${icon('gem')}+${opts.key ? 10 : 8} XP</span>`); el.append(pop); setTimeout(() => pop.remove(), 1700); } opts.onResult && opts.onResult(st, tries === 1 && !revealed); }
@@ -176,10 +195,25 @@ function questionBlock(q, opts = {}) {
     if (a === 'all') showStep(true);
   });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !opts.exam) doCheck(); });
-  el.api = { check: doCheck, reveal: () => { reveal(); showStep(true); }, value: () => inp.value, lock: () => { inp.disabled = true; } };
+  $$('.choice', el).forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    inp.value = b.dataset.c;
+    $$('.choice', el).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+  }));
+  el.api = { check: doCheck, reveal: () => { reveal(); showStep(true); }, value: () => inp.value, lock: () => { inp.disabled = true; $$('.choice', el).forEach(x => { x.disabled = true; if (+x.dataset.c === q.answer && q.kind === 'choice') x.classList.add('good'); }); } };
   return el;
 }
+/** Compare deux numéros de compte : 607000 = 607 ; un niveau de détail d'écart = « close » */
+function checkCompte(given, expected) {
+  const norm = x => String(x).replace(/\D/g, '').replace(/0+$/, '');
+  const g = norm(given), list = [].concat(expected).map(norm);
+  if (list.includes(g)) return 'ok';
+  if (list.some(e => g.length >= 3 && (e.startsWith(g) || g.startsWith(e)))) return 'close';
+  return 'ko';
+}
 function fmtAnswer(q) {
+  if (q.kind === 'choice') return q.options[q.answer].replace(/<[^>]+>/g, '');
+  if (q.kind === 'compte') { const a = [].concat(q.answer)[0]; return a + (S.pcg?.[a] ? ' — ' + S.pcg[a] : ''); }
   const d = q.decimals ?? 2;
   const v = fmt(q.answer, d).replace(/,0+$/, d ? (q.unit === '€' && d === 2 ? ',00' : '') : '');
   return v + (q.unit === '%' ? ' %' : q.unit === '€' ? ' €' : q.unit ? ' ' + q.unit : '');
@@ -222,7 +256,7 @@ function render() {
 }
 function updateChrome() {
   const e = examInfo();
-  $$('.exam-chip').forEach(c => { c.innerHTML = `${icon('calendar-days')}<b>${e.label}</b><span>Éval ${frDate(S.exam.date, { day: 'numeric', month: 'short' })}</span>`; });
+  $$('.exam-chip').forEach(c => { c.innerHTML = e.date ? `${icon('calendar-days')}<b>${e.label}</b><span>Éval ${frDate(e.date, { day: 'numeric', month: 'short' })}</span>` : `${icon('calendar-days')}<b>${S.short}</b><span>Date d'éval à fixer</span>`; c.onclick = () => { location.hash = '#/suivi/date'; }; c.style.cursor = 'pointer'; c.title = "Changer la date d'évaluation"; });
   const xp = xpTotal(), L = levelOf(xp);
   $$('.me-name').forEach(n => n.textContent = store.get().name || 'Toi');
   const si = syncInfo();
@@ -252,9 +286,9 @@ function viewHome() {
   ${syncInfo().code ? '' : `<a class="sync-hint" href="#/suivi">${icon('refresh-ccw')}<span><b>Relie ton PC et ton téléphone</b> pour garder la même progression partout</span>${icon('chevron-right')}</a>`}
   <div class="bento">
     <div class="hero">
-      <span class="pillbar">${icon('calendar-days')}${e.d > 1 ? `Évaluation dans ${e.d} jours` : e.d === 1 ? 'Évaluation demain' : e.d === 0 ? "C'est le jour J" : 'Évaluation passée'}</span>
+      <span class="pillbar">${icon('calendar-days')}${e.d == null ? "Date d'évaluation à fixer" : e.d > 1 ? `Évaluation dans ${e.d} jours` : e.d === 1 ? 'Évaluation demain' : e.d === 0 ? "C'est le jour J" : 'Évaluation passée'}</span>
       <h2>${S.name}</h2>
-      <p>${e.d >= 0 ? frDate(S.exam.date).replace(/^./, m => m.toUpperCase()) + ' · ' : ''}${S.chapters.length} chapitres, ${S.exercises.length} exercices corrigés</p>
+      <p>${e.d >= 0 && e.d != null ? frDate(e.date).replace(/^./, m => m.toUpperCase()) + ' · ' : ''}${S.chapters.length} chapitres, ${S.exercises.length} exercices corrigés</p>
       <div class="hero-foot"><a class="btn lime" href="${next.href}">${icon(next.icon)}${next.label}</a><div class="hero-prog">${bar(g)}${pctTxt(g)}</div></div>
       ${sticker('lunettes')}
     </div>
@@ -288,34 +322,27 @@ function nextAction() {
     const cs = chapterStats(c);
     if (unread && cs.read < 1) return { href: `#/cours/${c.id}/${unread.id}`, label: `Reprendre : ${unread.title}`, icon: 'book-open' };
   }
-  const ex = S.exercises.find(e => e.set === 'td' && !exStatus(e).complete);
-  if (ex) return { href: `#/exercices/${ex.id}`, label: `TD ${ex.num} — ${ex.title}`, icon: 'pencil-line' };
+  const ex = S.exercises.find(e => e.set === S.mainSet && !exStatus(e).complete) || S.exercises.find(e => !exStatus(e).complete);
+  if (ex) return { href: `#/exercices/${ex.id}`, label: `${S.sets[ex.set].short} ${ex.num} — ${ex.title}`, icon: 'pencil-line' };
   return { href: '#/entrainement', label: 'Entraînement ciblé', icon: 'target' };
 }
 
 // Plan de révision jusqu'à l'évaluation
 function buildPlan() {
-  const tasks = [
-    { id: 't1', title: 'Rappels d\'algèbre', items: [['Lire le chapitre 1', '#/cours/rappels'], ['Exercices Rappels I.1 à I.6', '#/exercices?set=rappels'], ['Quiz chapitre 1', '#/quiz/rappels']] },
-    { id: 't2', title: 'Pourcentages & suites', items: [['Lire les chapitres 2 et 3', '#/cours/pourcentages'], ['Exercices II et III des rappels', '#/exercices?set=rappels'], ['Quiz pourcentages + suites', '#/quiz/pourcentages']] },
-    { id: 't3', title: 'Valeur acquise & taux équivalents', items: [['Lire Intérêts composés §1 à 4', '#/cours/interets'], ['TD I et II + exemples du cours', '#/exercices/td1'], ['10 questions « Taux équivalents »', '#/entrainement/taux-eq']] },
-    { id: 't4', title: 'Trouver t, n et actualiser', items: [['Lire §5 et 6', '#/cours/interets/ic-applications'], ['TD III, IV, VII', '#/exercices/td3'], ['Entraînement « Trouver la durée »', '#/entrainement/trouver-n']] },
-    { id: 't5', title: 'Les problèmes du TD', items: [['Lire la méthode §7', '#/cours/interets/ic-problemes'], ['TD V, VI, VIII, IX', '#/exercices/td5'], ['Bonus B6 à B8', '#/exercices/b6']] },
-    { id: 't6', title: 'Mélange & automatismes', items: [['Entraînement mixte (20 questions)', '#/entrainement'], ['Quiz Intérêts composés', '#/quiz/interets'], ['Fiches mémo : toutes', '#/fiches']] },
-    { id: 't7', title: 'Examen blanc', items: [['Examen blanc chronométré', '#/examen'], ['Revoir les erreurs', '#/suivi'], ['Fiches à revoir', '#/fiches']] },
-  ];
+  const tasks = S.plan || [];
   const today = todayISO();
+  const date = examDate();
+  const left = date ? daysBetween(today, date) : 10;
+  if (left <= 0 || !tasks.length) return [];
   const start = new Date(today + 'T12:00:00');
-  const nDays = Math.max(1, daysBetween(today, S.exam.date));
   const plan = [];
-  // On répartit les 7 blocs sur les jours disponibles (avant le jour J)
-  for (let i = 0; i < Math.min(nDays, 14); i++) {
+  // On répartit les blocs sur les jours disponibles (avant le jour J, ou sur 10 jours sans date)
+  for (let i = 0; i < Math.min(Math.max(1, left), 14); i++) {
     const d = new Date(start); d.setDate(d.getDate() + i);
     plan.push({ day: todayISO(d), blocks: [] });
   }
-  if (daysBetween(today, S.exam.date) <= 0) return [];
   tasks.forEach((t, i) => { const idx = Math.min(plan.length - 1, Math.floor(i * plan.length / tasks.length)); plan[idx].blocks.push(t); });
-  plan.push({ day: S.exam.date, blocks: [{ id: 'tJ', title: 'Jour J', items: [['Relire le formulaire (10 min)', '#/fiches/formulaire'], ['Calculatrice : vérifier les parenthèses', '#/cours/rappels/r-calculatrice']] }] });
+  if (date && S.dayJ) plan.push({ day: date, blocks: [{ id: 'tJ', title: 'Jour J', items: S.dayJ }] });
   return plan.filter(p => p.blocks.length);
 }
 function planDay(p, compact = false) {
@@ -392,7 +419,7 @@ function viewExercises(id) {
   if (id && !id.includes('?')) return viewExercise(id.split('?')[0]);
   const set = q.get('set') || 'all', ch = q.get('chap') || 'all';
   const list = S.exercises.filter(e => (set === 'all' || e.set === set) && (ch === 'all' || e.chapter === ch));
-  const order = ['td', 'cours', 'rappels', 'bonus'];
+  const order = Object.keys(S.sets);
   view.innerHTML = `<header class="page-h"><div><h1>Exercices corrigés</h1><p class="lead">Ton TD, les rappels et des bonus au format éval. Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
   <div class="filters">${[['all', 'Tous'], ...order.map(k => [k, S.sets[k].short])].map(([k, l]) => `<a class="pill ${set === k ? 'on' : ''}" href="#/exercices?set=${k}${ch !== 'all' ? '&chap=' + ch : ''}">${l}</a>`).join('')}
   <span class="sep"></span>${[['all', 'Tous chapitres'], ...S.chapters.map(c => [c.id, c.title])].map(([k, l]) => `<a class="pill ${ch === k ? 'on' : ''}" href="#/exercices?chap=${k}${set !== 'all' ? '&set=' + set : ''}">${l}</a>`).join('')}</div>
@@ -424,7 +451,7 @@ function viewTraining(preset) {
   <div class="card train-setup">
     <h2>${icon('target')}Notions</h2>
     <div class="notion-grid">${S.notions.map(n => { const s = notionScore(n.id), t = st.train[`${S.id}:${n.id}`]; return `<button type="button" class="notion ${chosen.has(n.id) ? 'on' : ''}" data-n="${n.id}"><span>${n.label}</span><small>${chap(n.chapter).title}</small>${bar(s, s < .4 ? 'low' : s < .75 ? 'mid' : 'high')}<em>${t ? t.ok + '/' + t.total : 'nouveau'}</em></button>`; }).join('')}</div>
-    <div class="setup-row"><button class="btn ghost sm" data-q="weak">${icon('wand-sparkles')}Cibler mes points faibles</button><button class="btn ghost sm" data-q="ic">Tout « Intérêts composés »</button><button class="btn ghost sm" data-q="all">Tout</button><button class="btn ghost sm" data-q="none">Aucune</button></div>
+    <div class="setup-row"><button class="btn ghost sm" data-q="weak">${icon('wand-sparkles')}Cibler mes points faibles</button>${S.focus ? `<button class="btn ghost sm" data-q="ic">${S.focus.label}</button>` : ''}<button class="btn ghost sm" data-q="all">Tout</button><button class="btn ghost sm" data-q="none">Aucune</button></div>
     <div class="setup-row"><span>Nombre de questions</span>${[5, 10, 20].map(n => `<label class="radio"><input type="radio" name="cnt" value="${n}" ${n === 10 ? 'checked' : ''}><span>${n}</span></label>`).join('')}<button class="btn big" id="go">${icon('play')}Commencer</button></div>
   </div>`;
   const sync = () => $$('.notion', view).forEach(b => b.classList.toggle('on', chosen.has(b.dataset.n)));
@@ -434,13 +461,13 @@ function viewTraining(preset) {
     if (qk) {
       chosen.clear();
       if (qk === 'weak') S.notions.slice().sort((a, b) => notionScore(a.id) - notionScore(b.id)).slice(0, 4).forEach(n => chosen.add(n.id));
-      if (qk === 'ic') S.notions.filter(n => n.chapter === 'interets').forEach(n => chosen.add(n.id));
+      if (qk === 'ic') S.notions.filter(n => S.focus.chapters.includes(n.chapter)).forEach(n => chosen.add(n.id));
       if (qk === 'all') S.notions.forEach(n => chosen.add(n.id));
       sync();
     }
   });
   $('#go', view).onclick = () => {
-    if (!chosen.size) S.notions.filter(n => n.chapter === 'interets').forEach(n => chosen.add(n.id));
+    if (!chosen.size) S.notions.filter(n => !S.focus || S.focus.chapters.includes(n.chapter)).forEach(n => chosen.add(n.id));
     runTraining([...chosen], +$('input[name=cnt]:checked', view).value);
   };
 }
@@ -569,6 +596,7 @@ function viewCards(mode) {
 
 // ─────────── Outils (calculatrice financière)
 function viewTools() {
+  if (S.tools === 'compta') return viewToolsCompta(view, S, toast);
   view.innerHTML = `<header class="page-h"><div><h1>Calculatrice financière</h1><p class="lead">Vérifie tes résultats : chaque calcul affiche la formule, comme sur ta copie.</p></div>${sticker('graphique')}</header>
   <div class="card tool">
     <h2>${icon('calculator')}Intérêts composés : trouver l'inconnue</h2>
@@ -619,13 +647,13 @@ function viewTools() {
 function viewExam() {
   const hist = store.get().exams.filter(x => x.subject === S.id);
   view.innerHTML = `<header class="page-h"><div><h1>Examen blanc</h1><p class="lead">8 exercices au format éval, sans indice. À la fin : ta note sur 20 et toutes les corrections.</p></div>${sticker('diplome')}</header>
-  <div class="grid-2"><div class="card"><h2>${icon('timer')}Règles</h2><ul class="rules"><li>Durée conseillée : <b>60 minutes</b> (chrono affiché).</li><li>Calculatrice autorisée — utilise la tienne, comme le jour J.</li><li>Arrondis à 2 décimales (3 pour les petits taux).</li><li>Un écart d'arrondi est accepté, comme par un correcteur.</li></ul><button class="btn big" id="start">${icon('play')}Lancer l'examen</button></div>
+  <div class="grid-2"><div class="card"><h2>${icon('timer')}Règles</h2><ul class="rules">${(S.examRules || []).map(x => `<li>${x}</li>`).join('')}</ul><button class="btn big" id="start">${icon('play')}Lancer l'examen</button></div>
   <div class="card"><h2>${icon('chart-column')}Tes examens blancs</h2>${hist.length ? `<ul class="exam-hist">${hist.slice().reverse().map(x => `<li><span>${frDate(x.at, { day: 'numeric', month: 'short' })}</span>${bar(x.note20 / 20)}<b>${fmt(x.note20, 1)} / 20</b></li>`).join('')}</ul>` : '<p class="muted">Aucun pour l\'instant. Idéal : un premier maintenant pour te situer, un second la veille.</p>'}</div></div>`;
   $('#start', view).onclick = startExam;
 }
 function startExam() {
   const r = rng();
-  const blueprint = ['taux-eq', 'valeur-acquise', 'trouver-t', 'trouver-n', 'actualisation', 'probleme', 'pct-moyen', pick(r, ['suites', 'pct-global', 'second-degre'])];
+  const blueprint = S.examBlueprint(r);
   const items = blueprint.map(id => ({ id, gen: S.generators[id](r) }));
   const t0 = Date.now(), LIMIT = 60 * 60;
   view.innerHTML = `<div class="exam"><div class="exam-bar"><b>Examen blanc</b><span class="timer" id="tm">60:00</span><button class="btn" id="submit">${icon('flag')}Rendre la copie</button></div>
@@ -689,17 +717,23 @@ function viewProgress() {
       <table class="tbl prog"><thead><tr><th>Chapitre</th><th>Cours lu</th><th>Exercices</th><th>Quiz</th><th>Entraînement</th><th>Maîtrise</th></tr></thead><tbody>
       ${S.chapters.map(c => { const s = chapterStats(c); return `<tr><td><a href="#/cours/${c.id}">${c.title}</a></td><td>${pctTxt(s.read)}</td><td>${s.qOk}/${s.qTot}</td><td>${s.qz ? pctTxt(s.qz) : '—'}</td><td>${pctTxt(s.tr)}</td><td>${bar(s.mastery)}<b>${pctTxt(s.mastery)}</b></td></tr>`; }).join('')}
       </tbody></table>
-      <p class="muted small">Maîtrise = 15 % lecture + 35 % exercices du cours + 20 % quiz + 30 % entraînement (10 dernières questions par notion).</p></div>
+      <p class="muted small">Maîtrise = 15 % lecture + 35 % exercices du cours + 20 % quiz + 30 % entraînement (10 dernières questions par notion), recalculée si un chapitre n'a pas d'exercice ou d'entraînement.</p></div>
     <div class="card"><h2>${icon('rotate-ccw')}À refaire</h2>${toRedo.length ? `<ul class="redo">${toRedo.map(e => `<li><a href="#/exercices/${e.id}"><span class="ex-num">${e.num}</span>${e.title}</a></li>`).join('')}</ul>` : '<p class="muted">Rien pour l\'instant : les exercices ratés ou dont tu as regardé la correction apparaîtront ici.</p>'}
       <h2 class="mt">${icon('target')}Entraînement par notion</h2>
       <ul class="weak">${S.notions.map(n => { const t = st.train[`${S.id}:${n.id}`]; const s = notionScore(n.id); return `<li><a href="#/entrainement/${n.id}"><span>${n.label}</span>${bar(s, s < .4 ? 'low' : s < .75 ? 'mid' : 'high')}<em>${t ? `${t.ok}/${t.total}` : '—'}</em></a></li>`; }).join('')}</ul></div>
   </section>
-  <section class="card"><h2>${icon('calendar-days')}Plan de révision jusqu'au ${frDate(S.exam.date, { day: 'numeric', month: 'long' })}</h2><div class="plan-all">${plan.map(p => planDay(p)).join('') || '<p class="muted">Évaluation passée.</p>'}</div></section>
+  <section class="card"><h2 id="exam-date">${icon('calendar-days')}${examDate() ? `Plan de révision jusqu'au ${frDate(examDate(), { day: 'numeric', month: 'long' })}` : 'Plan de révision (10 jours)'}</h2>
+    <div class="setup-row"><label class="date-l">Date de l'évaluation de ${S.short}<input type="date" id="exd" value="${examDate() || ''}"></label>${store.get().examDates?.[S.id] ? `<button class="btn ghost sm" id="exd-r">${icon('rotate-ccw')}Date du cours</button>` : ''}</div>
+    <div class="plan-all">${plan.map(p => planDay(p)).join('') || '<p class="muted">Évaluation passée.</p>'}</div></section>
   <section class="card settings"><h2>${icon('user')}Profil</h2><div class="name-row"><input type="text" id="nm" value="${esc(st.name || '')}" placeholder="Ton prénom"><button class="btn ghost" id="nmok">${icon('check')}Enregistrer</button></div>
     <h2 class="mt">${icon('download')}Sauvegarde</h2><p class="muted">Ta progression est enregistrée dans ce navigateur (${attempted.length} réponses enregistrées). Exporte-la pour la retrouver sur un autre appareil.</p>
     <div class="setup-row"><button class="btn ghost" id="exp">${icon('download')}Exporter</button><label class="btn ghost">${icon('upload')}Importer<input type="file" id="imp" accept="application/json" hidden></label><button class="btn ghost danger" id="rst">${icon('trash-2')}Tout réinitialiser</button></div></section>`;
   renderSyncCard($('#sync', view));
   if (location.hash.includes('sync')) setTimeout(() => $('#sync', view)?.scrollIntoView({ behavior: 'smooth' }), 80);
+  if (location.hash.includes('date')) setTimeout(() => $('#exam-date', view)?.scrollIntoView({ behavior: 'smooth' }), 80);
+  const setDate = v => { store.set({ examDates: { ...(store.get().examDates || {}), [S.id]: v || undefined } }); updateChrome(); viewProgress(); renderMath(view); };
+  $('#exd', view).onchange = e => { setDate(e.target.value); toast(e.target.value ? `Évaluation fixée au ${frDate(e.target.value, { day: 'numeric', month: 'long' })}` : 'Date retirée'); };
+  $('#exd-r', view)?.addEventListener('click', () => { const d = { ...(store.get().examDates || {}) }; delete d[S.id]; store.set({ examDates: d }); updateChrome(); viewProgress(); });
   $('#nmok', view).onclick = () => { store.set({ name: $('#nm', view).value.trim() }); updateChrome(); toast('Prénom enregistré'); };
   $('#exp', view).onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([store.export()], { type: 'application/json' })); a.download = `levier-progression-${todayISO()}.json`; a.click(); };
   $('#imp', view).onchange = async e => { try { store.import(await e.target.files[0].text()); toast('Progression importée'); render(); } catch { toast('Fichier invalide'); } };
@@ -752,7 +786,7 @@ function renderSyncCard(el) {
 // ─────────── Matières
 function viewSubjects() {
   view.innerHTML = `<header class="page-h"><div><h1>Tes matières</h1><p class="lead">Chaque nouveau cours ou TD partagé est intégré ici, avec le même système pour chaque matière.</p></div>${sticker('costume')}</header>
-  <div class="chapters">${subjects.map(s => { const cur = s.id === S.id; return `<button class="course-card" data-s="${s.id}"><div class="cc-top bg-${cur ? 'violet' : 'sky'}">${icon('sigma', 'big-ic')}<span class="chip-n">${cur ? 'Matière active' : 'Ouvrir'}</span></div><div class="cc-body"><h3>${s.name}</h3><p>${s.chapters.length} chapitres · ${s.exercises.length} exercices · ${s.cards.length} fiches · ${s.sources.length} documents</p></div></button>`; }).join('')}
+  <div class="chapters">${subjects.map(s => { const cur = s.id === S.id; return `<button class="course-card" data-s="${s.id}"><div class="cc-top bg-${cur ? 'violet' : s.color || 'sky'}">${icon(s.icon || 'book-open', 'big-ic')}<span class="chip-n">${cur ? 'Matière active' : 'Ouvrir'}</span></div><div class="cc-body"><h3>${s.name}</h3><p>${s.chapters.length} chapitres · ${s.exercises.length} exercices · ${s.cards.length} fiches · ${s.sources.length} documents</p></div></button>`; }).join('')}
   ${upcoming.map(u => `<div class="course-card" style="opacity:.5"><div class="cc-top bg-yellow"><span class="chip-n">Bientôt</span></div><div class="cc-body"><h3>${u.name}</h3></div></div>`).join('')}
   <div class="course-card subj-add"><div class="cc-body" style="justify-content:center;gap:10px">${sticker('explique', '')}<h3>Ajouter une matière ou un cours</h3><p>Envoie tes nouveaux documents (cours, TD, corrigés) dans une conversation du projet « Masters Et Formations ». Ils seront intégrés et l'appli se mettra à jour toute seule.</p></div></div></div>`;
   $$('[data-s]', view).forEach(b => b.onclick = () => { store.set({ subject: b.dataset.s }); S = subjects.find(s => s.id === b.dataset.s); location.hash = '#/'; render(); });

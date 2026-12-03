@@ -72,6 +72,7 @@ export function mergeStates(a, b) {
   for (const [d, t] of Object.entries(b.plan || {})) { o.plan[d] = { ...(o.plan[d] || {}) }; for (const [id, v] of Object.entries(t)) o.plan[d][id] = !!(v || o.plan[d][id]); }
   o.activity = { ...a.activity };
   for (const [d, n] of Object.entries(b.activity || {})) o.activity[d] = Math.max(n, o.activity[d] || 0);
+  o.examDates = { ...(a.examDates || {}), ...(b.examDates || {}) };
   o.daily = { ...a.daily };
   for (const [d, v] of Object.entries(b.daily || {})) if (!o.daily[d] || v.score > o.daily[d].score) o.daily[d] = v;
   o.created = [a.created, b.created].filter(Boolean).sort()[0];
