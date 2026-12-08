@@ -6,6 +6,7 @@ import { mountWidgets } from './widgets.js';
 import { mascot, sticker } from './art.js';
 import { initWorkbench } from './workbench.js';
 import { viewToolsCompta } from './tools-compta.js';
+import { viewToolsSap } from './tools-sap.js';
 import { initSync, onSync, info as syncInfo, createCode, joinCode, leave as leaveSync, syncNow, formatCode } from './sync.js';
 import {
   $, $$, h, esc, fmt, num, parseAnswer, check, rng, pick, shuffle, renderMath, todayISO, daysBetween, frDate,
@@ -135,7 +136,7 @@ function questionBlock(q, opts = {}) {
     <div class="q-label">${opts.number ? `<span class="q-n">${opts.number}</span>` : ''}<div>${q.label}</div></div>
     <div class="q-row">
       ${q.kind === 'choice' ? `<div class="choices" role="radiogroup">${q.options.map((o, i) => `<button type="button" class="choice" data-c="${i}" role="radio" aria-checked="false">${o}</button>`).join('')}<input type="hidden"></div>`
-      : `<div class="ans ${q.kind === 'compte' ? 'acc' : ''}"><input type="text" inputmode="${q.kind === 'compte' ? 'numeric' : 'decimal'}" autocomplete="off" placeholder="${q.kind === 'compte' ? 'N° de compte' : 'Ta réponse'}"><span class="unit">${esc(q.unit === '%' ? '%' : q.unit === '€' ? '€' : q.unit || '')}</span></div>`}
+      : `<div class="ans ${q.kind === 'compte' || q.kind === 'texte' ? 'acc' : ''}"><input type="text" inputmode="${q.kind === 'compte' ? 'numeric' : q.kind === 'texte' ? 'text' : 'decimal'}" autocapitalize="${q.kind === 'texte' ? 'characters' : 'off'}" autocomplete="off" spellcheck="false" placeholder="${q.kind === 'compte' ? 'N° de compte' : q.kind === 'texte' ? (q.placeholder || 'Code') : 'Ta réponse'}"><span class="unit">${esc(q.unit === '%' ? '%' : q.unit === '€' ? '€' : q.unit || '')}</span></div>`}
       ${opts.exam ? '' : `<button class="btn" data-a="check">${icon('check')}Vérifier</button>
       ${q.hint ? `<button class="btn ghost" data-a="hint">${icon('lightbulb')}Indice</button>` : ''}
       <button class="btn ghost" data-a="sol">${icon('eye')}Correction</button>`}
@@ -165,6 +166,11 @@ function questionBlock(q, opts = {}) {
       const v = parseInt(inp.value, 10);
       if (!isFinite(v)) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Choisis une réponse.`; return null; }
       st = v === q.answer ? 'ok' : 'ko';
+    } else if (q.kind === 'texte') {
+      const v = inp.value.trim();
+      if (!v) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Tape ta réponse (ex. FB60).`; return null; }
+      const norm = x => String(x).toUpperCase().replace(/[\s\-_./]/g, '');
+      st = [].concat(q.answer).map(norm).includes(norm(v)) ? 'ok' : 'ko';
     } else if (q.kind === 'compte') {
       const v = inp.value.replace(/\D/g, '');
       if (!v) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Tape un numéro de compte (ex. 607 ou 607000).`; return null; }
@@ -213,6 +219,7 @@ function checkCompte(given, expected) {
 }
 function fmtAnswer(q) {
   if (q.kind === 'choice') return q.options[q.answer].replace(/<[^>]+>/g, '');
+  if (q.kind === 'texte') return [].concat(q.answer)[0] + (q.answerNote ? ' — ' + q.answerNote : '');
   if (q.kind === 'compte') { const a = [].concat(q.answer)[0]; return a + (S.pcg?.[a] ? ' — ' + S.pcg[a] : ''); }
   const d = q.decimals ?? 2;
   const v = fmt(q.answer, d).replace(/,0+$/, d ? (q.unit === '€' && d === 2 ? ',00' : '') : '');
@@ -420,7 +427,7 @@ function viewExercises(id) {
   const set = q.get('set') || 'all', ch = q.get('chap') || 'all';
   const list = S.exercises.filter(e => (set === 'all' || e.set === set) && (ch === 'all' || e.chapter === ch));
   const order = Object.keys(S.sets);
-  view.innerHTML = `<header class="page-h"><div><h1>Exercices corrigés</h1><p class="lead">Ton TD, les rappels et des bonus au format éval. Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
+  view.innerHTML = `<header class="page-h"><div><h1>Exercices corrigés</h1><p class="lead">${S.exLead || 'Ton TD, les rappels et des bonus au format éval.'} Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
   <div class="filters">${[['all', 'Tous'], ...order.map(k => [k, S.sets[k].short])].map(([k, l]) => `<a class="pill ${set === k ? 'on' : ''}" href="#/exercices?set=${k}${ch !== 'all' ? '&chap=' + ch : ''}">${l}</a>`).join('')}
   <span class="sep"></span>${[['all', 'Tous chapitres'], ...S.chapters.map(c => [c.id, c.title])].map(([k, l]) => `<a class="pill ${ch === k ? 'on' : ''}" href="#/exercices?chap=${k}${set !== 'all' ? '&set=' + set : ''}">${l}</a>`).join('')}</div>
   ${order.filter(k => list.some(e => e.set === k)).map(k => `<section><div class="sec-h"><h2>${S.sets[k].label}</h2></div><div class="ex-list">${list.filter(e => e.set === k).map(e => { const s = exStatus(e); return `
@@ -597,6 +604,7 @@ function viewCards(mode) {
 // ─────────── Outils (calculatrice financière)
 function viewTools() {
   if (S.tools === 'compta') return viewToolsCompta(view, S, toast);
+  if (S.tools === 'sap') return viewToolsSap(view, S, toast);
   view.innerHTML = `<header class="page-h"><div><h1>Calculatrice financière</h1><p class="lead">Vérifie tes résultats : chaque calcul affiche la formule, comme sur ta copie.</p></div>${sticker('graphique')}</header>
   <div class="card tool">
     <h2>${icon('calculator')}Intérêts composés : trouver l'inconnue</h2>

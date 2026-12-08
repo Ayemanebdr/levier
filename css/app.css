@@ -820,3 +820,40 @@ html { touch-action: pan-x pan-y; }
   .choice { flex: 1 1 calc(50% - 8px); }
   .pcg-i { grid-template-columns: 62px 1fr; }
 }
+
+/* ═════════ SAP : pièces, écran GUI, flux, organigramme ═════════ */
+.sapdoc { margin: 14px 0; border: 1.5px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+.sapdoc .sd-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; background: #1f3b57; color: #fff; font-size: .82rem; }
+.sapdoc .sd-h span { opacity: .8; }
+.sapdoc .jnl { margin: 0; border: 0; border-radius: 0; }
+.sapgui { margin: 14px auto; max-width: 520px; border: 1.5px solid #8aa0b5; border-radius: 10px; overflow: hidden; background: #f2f5f8; color: #1d2b38; font-size: .86rem; }
+.sg-bar { display: flex; align-items: center; gap: 10px; background: #dbe4ec; padding: 6px 10px; border-bottom: 1px solid #b8c7d4; }
+.sg-cmd { font-family: ui-monospace, monospace; background: #fff; border: 1px solid #8aa0b5; border-radius: 4px; padding: 1px 8px; font-weight: 700; min-width: 70px; }
+.sg-t { font-weight: 700; }
+.sg-body { padding: 10px 14px; display: grid; gap: 6px; }
+.sg-f { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 10px; }
+.sg-f label { color: #3c5266; }
+.sg-f span { background: #fff; border: 1px solid #a9b9c7; border-radius: 3px; padding: 2px 8px; font-family: ui-monospace, monospace; }
+.sg-f span.req { border-left: 3px solid #e0a100; }
+.sg-msg { padding: 6px 12px; font-weight: 600; border-top: 1px solid #b8c7d4; }
+.sg-msg.s { background: #e3f4e9; color: #17663f; } .sg-msg.e { background: #fde8e6; color: #a3261c; } .sg-msg.w { background: #fff4d6; color: #7a5600; }
+[data-theme="dark"] .sapgui { filter: brightness(.9); }
+.flux { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 10px 0 16px; }
+.flux .fx { flex: 1 1 110px; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.flux .fx b { font-family: var(--f-d); font-size: .92rem; }
+.flux .fx span { font-size: .78rem; color: var(--ink-3); }
+.flux .fx code { align-self: flex-start; margin-top: 4px; font-size: .78rem; background: var(--surface-2); border-radius: 6px; padding: 1px 6px; font-weight: 700; }
+.flux i { align-self: center; font-style: normal; color: var(--ink-3); font-weight: 800; }
+h4.mini { font-family: var(--f-d); font-size: .98rem; margin: 16px 0 4px; }
+.orgtree { display: grid; gap: 8px; margin: 12px 0 16px; justify-items: center; }
+.ot-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.ot { border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 14px; text-align: center; background: var(--surface); min-width: 150px; }
+.ot b { display: block; font-family: var(--f-d); } .ot span { font-size: .78rem; color: var(--ink-3); }
+.ot.l1 { background: var(--ink); color: var(--surface); } .ot.l1 span { color: inherit; opacity: .75; }
+.ot.l2 { border-color: var(--violet); } .ot.l3 { border-style: dashed; } .ot.l2b { border-color: var(--orange); background: var(--orange-s, var(--surface)); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.dot.g { background: #21B27A; } .dot.y { background: #FFC93C; } .dot.r { background: #FF5D4D; }
+.gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin: 0; }
+.gloss div { border: 1.5px solid var(--line-soft); border-radius: 12px; padding: 8px 12px; }
+.gloss dt { font-weight: 800; font-family: var(--f-d); } .gloss dd { margin: 2px 0 0; font-size: .9rem; color: var(--ink-2, var(--ink)); }
+@media (max-width: 900px) { .sg-f { grid-template-columns: 110px 1fr; } .flux i { display: none; } .flux .fx { flex-basis: calc(50% - 6px); } }
