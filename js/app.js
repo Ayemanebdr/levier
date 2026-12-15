@@ -995,7 +995,7 @@ render();
 
 // Service worker : mise à jour automatique de l'appli
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').then(reg => {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw?.addEventListener('statechange', () => {
@@ -1007,6 +1007,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       });
     });
     setInterval(() => reg.update(), 30 * 60 * 1000);
+    // vérifie aussi à chaque retour sur l'appli (téléphone qui sort de veille, onglet réactivé)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   });
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
