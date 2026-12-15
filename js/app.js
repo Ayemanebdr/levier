@@ -381,7 +381,8 @@ const routes = {
 
 function render() {
   if (cleanup) { cleanup(); cleanup = null; }
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  // les paramètres (?chap=…, ?set=…) sont lus par les vues : on les retire pour trouver la page
+  const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
   const fn = routes[parts[0] || ''] || viewHome;
   view.innerHTML = '';
   view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
@@ -585,7 +586,8 @@ function viewExercises(id) {
   const set = q.get('set') || 'all', ch = q.get('chap') || 'all';
   const list = S.exercises.filter(e => (set === 'all' || e.set === set) && (ch === 'all' || e.chapter === ch));
   const order = Object.keys(S.sets);
-  view.innerHTML = `<header class="page-h"><div><h1>Exercices corrigés</h1><p class="lead">${S.exLead || 'Ton TD, les rappels et des bonus au format éval.'} Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
+  const chF = ch !== 'all' && chap(ch);
+  view.innerHTML = `${chF ? `<a href="#/cours/${chF.id}" class="back">${icon('chevron-left')}Retour au chapitre ${chF.num} : ${chF.title}</a>` : ''}<header class="page-h"><div><h1>${chF ? `Exercices du chapitre ${chF.num}` : 'Exercices corrigés'}</h1><p class="lead">${S.exLead || 'Ton TD, les rappels et des bonus au format éval.'} Tape ta réponse : vérification, indice, puis correction pas à pas.</p></div>${sticker('ordi')}</header>
   <div class="filters">${[['all', 'Tous'], ...order.map(k => [k, S.sets[k].short])].map(([k, l]) => `<a class="pill ${set === k ? 'on' : ''}" href="#/exercices?set=${k}${ch !== 'all' ? '&chap=' + ch : ''}">${l}</a>`).join('')}
   <span class="sep"></span>${[['all', 'Tous chapitres'], ...S.chapters.map(c => [c.id, c.title])].map(([k, l]) => `<a class="pill ${ch === k ? 'on' : ''}" href="#/exercices?chap=${k}${set !== 'all' ? '&set=' + set : ''}">${l}</a>`).join('')}</div>
   ${order.filter(k => list.some(e => e.set === k)).map(k => `<section><div class="sec-h"><h2>${S.sets[k].label}</h2></div><div class="ex-list">${list.filter(e => e.set === k).map(e => { const s = exStatus(e); return `
@@ -696,17 +698,18 @@ function viewQuiz(chapId) {
   }
   const r = rng();
   const pool = chapId === 'tout' ? shuffle(r, Object.entries(S.quiz).flatMap(([c, qs]) => qs.map(q => ({ ...q, c })))).slice(0, 12) : shuffle(r, (S.quiz[chapId] || []).map(q => ({ ...q, c: chapId })));
+  const c0 = chapId !== 'tout' ? chap(chapId) : null, nEx = c0 ? S.exercises.filter(e => e.chapter === c0.id).length : 0;
   let i = 0, score = 0;
   const show = () => {
     if (i >= pool.length) {
       store.recordQuiz(`${S.id}:${chapId}`, score, pool.length);
       updateChrome();
-      view.innerHTML = `<div class="train-run"><div class="card result">${sticker(score === pool.length ? 'victoire' : score / pool.length >= .6 ? 'pouce' : 'reflechit')}<h2>${score} / ${pool.length}</h2><p class="muted">${score === pool.length ? 'Sans faute !' : 'Relis les explications des questions ratées : ce sont souvent des pièges d\'examen.'}</p><div class="ex-foot" style="justify-content:center"><a class="btn big" href="#/quiz/${chapId}">${icon('refresh-cw')}Recommencer</a><a class="btn ghost" href="#/quiz">Autres quiz</a></div></div></div>`;
+      view.innerHTML = `<div class="train-run"><div class="card result">${sticker(score === pool.length ? 'victoire' : score / pool.length >= .6 ? 'pouce' : 'reflechit')}<h2>${score} / ${pool.length}</h2><p class="muted">${score === pool.length ? 'Sans faute !' : 'Relis les explications des questions ratées : ce sont souvent des pièges d\'examen.'}</p><div class="ex-foot" style="justify-content:center">${c0 ? `<a class="btn big" href="#/cours/${c0.id}">${icon('book-open')}Retour au chapitre</a>${nEx ? `<a class="btn big violet" href="#/exercices?chap=${c0.id}">${icon('pencil-line')}Faire les ${nEx} exercices</a>` : ''}` : ''}<a class="btn ${c0 ? 'ghost' : 'big'}" href="#/quiz/${chapId}">${icon('refresh-cw')}Recommencer</a><a class="btn ghost" href="#/quiz">Autres quiz</a></div></div></div>`;
       return;
     }
     const q = pool[i];
     const order = shuffle(r, q.opts.map((o, k) => ({ o, k })));
-    view.innerHTML = `<div class="train-run"><div class="run-top"><a href="#/quiz" class="back">${icon('x')}Quitter</a><div class="run-prog">${bar(i / pool.length)}<span>${i + 1} / ${pool.length}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
+    view.innerHTML = `<div class="train-run"><div class="run-top"><a href="${c0 ? '#/cours/' + c0.id : '#/quiz'}" class="back">${icon('x')}Quitter</a><div class="run-prog">${bar(i / pool.length)}<span>${i + 1} / ${pool.length}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
     <div class="card run-card quiz-card">${sticker('question', 'qstk')}<span class="tag ${chap(q.c)?.color || ''}">${chap(q.c)?.title || ''}</span><h2 class="qq">${q.q}</h2><div class="opts">${order.map(({ o, k }, j) => `<button class="opt" data-k="${k}"><span class="opt-l">${'ABCD'[j]}</span><span>${o}</span></button>`).join('')}</div><div class="exp" hidden></div><div class="run-next"><button class="btn big" id="nx" hidden>Suivante${icon('arrow-right')}</button></div></div></div>`;
     renderMath(view);
     $$('.opt', view).forEach(b => b.onclick = () => {
