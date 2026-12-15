@@ -13,6 +13,7 @@ const sets = {
   comptes: { label: 'Fonctionnement des comptes', short: 'Comptes' },
   tva: { label: 'La TVA', short: 'TVA' },
   amort: { label: 'Amortissements et dépréciations', short: 'Amort.' },
+  journal: { label: 'Passer les écritures au journal', short: 'Journal' },
   bonus: { label: 'Exercices bonus (style évaluation)', short: 'Bonus' },
 };
 
@@ -221,6 +222,8 @@ const exercices = [
       { label: R`1/ Compte débité pour les 23 000 € de remboursement`, kind: 'compte', answer: '164', hint: 'Emprunts auprès des établissements de crédit.', steps: [R`Le remboursement diminue la dette : débit <strong>164</strong> (ou 16) Emprunts, 23 000 € ; débit 661 intérêts 2 000 € ; crédit 512 Banque 25 000 €.`] },
       { label: R`2/ Compte débité pour le prélèvement personnel`, kind: 'compte', answer: '108', steps: [R`Débit <strong>108</strong> Compte de l'exploitant, crédit 512 Banque. Ce n'est pas une charge.`] },
       { label: R`3/ Totaux de la balance par sommes au 30/11 (en €)`, answer: 3237000 + 254900, unit: '€', decimals: 0, steps: [R`Opérations du mois : $48\,000 + 25\,000 + 55\,000 + 350 + 85\,000 + 5\,000 + 750 + 25\,000 + 800 + 10\,000 = 254\,900$ €.`, R`Totaux $= 3\,237\,000 + 254\,900 = 3\,491\,900$ € au débit comme au crédit.`] },
+      { label: R`4/ Passe l'écriture du prélèvement de l'annuité d'emprunt (25 000 € dont 2 000 € d'intérêts)`, kind: 'ecriture', date: 'Novembre N', libelle: 'Annuité d’emprunt', lines: [['164', 23000, 0], ['661', 2000, 0], ['512', 0, 25000]], hint: 'Trois lignes : la part de capital diminue la dette, les intérêts sont une charge, la banque paie le tout.', steps: [R`Le capital remboursé ($25\,000 - 2\,000 = 23\,000$ €) <strong>diminue la dette</strong> : débit 164 Emprunts.`, R`Les intérêts (2 000 €) sont une <strong>charge financière</strong> : débit 661.`, R`La banque paie l'annuité entière : crédit 512 pour 25 000 €. Contrôle : $23\,000 + 2\,000 = 25\,000$.`] },
+      { label: R`5/ Passe l'écriture de l'achat de marchandises à crédit (48 000 €, sans TVA dans cet exercice)`, kind: 'ecriture', date: 'Novembre N', libelle: 'Achat de marchandises', lines: [['607', 48000, 0], ['401', 0, 48000]], steps: [R`La charge augmente : débit <strong>607</strong> Achats de marchandises.`, R`On doit de l'argent au fournisseur : crédit <strong>401</strong> Fournisseurs.`] },
     ],
   },
 
@@ -272,6 +275,8 @@ const exercices = [
       { label: R`1/ Compte débité de 392 € à l'achat du matériel`, kind: 'compte', answer: '44562', steps: [R`TVA sur une immobilisation : <strong>44562</strong>.`] },
       { label: R`2/ TVA à décaisser au titre de janvier (en €)`, answer: 1070.16 - 392 - 333.2, unit: '€', decimals: 2, steps: [R`$1\,070{,}16 - 392{,}00 - 333{,}20 = 344{,}96$ €.`, R`Écriture de fin janvier : débit 44571 1 070,16 ; crédit 44562 392,00, 44566 333,20 et 44551 344,96.`] },
       { label: R`3/ Compte débité lors du paiement du 24 janvier`, kind: 'compte', answer: '44551', steps: [R`Débit <strong>44551</strong> TVA à décaisser 440 € / crédit 512 Banque 440 €. Le compte 44551 est soldé puis repart avec 344,96 € pour janvier.`] },
+      { label: R`4/ Passe l'écriture de liquidation de la TVA de janvier (fin janvier)`, kind: 'ecriture', date: '31/01/N', libelle: 'TVA à décaisser de janvier', lines: [['44571', 1070.16, 0], ['44562', 0, 392], ['44566', 0, 333.2], ['44551', 0, 344.96]], hint: 'On solde la TVA collectée (débit) et les deux TVA déductibles (crédit) ; la différence va au 44551.', steps: [R`On <strong>solde</strong> la TVA collectée (créditrice pendant le mois) en la débitant : 44571, 1 070,16 €.`, R`On solde les TVA déductibles (débitrices) en les créditant : 44562 pour 392,00 € et 44566 pour 333,20 €.`, R`La différence est la dette envers l'État : crédit <strong>44551</strong> TVA à décaisser, $1\,070{,}16 - 392 - 333{,}20 = 344{,}96$ €.`] },
+      { label: R`5/ Passe l'écriture du paiement du 24 janvier (TVA de décembre)`, kind: 'ecriture', date: '24/01/N', libelle: 'Paiement TVA de décembre', lines: [['44551', 440, 0], ['512', 0, 440]], steps: [R`La dette envers l'État disparaît : débit 44551, 440 €.`, R`La banque diminue : crédit 512, 440 €.`] },
     ],
   },
   {
@@ -315,6 +320,7 @@ const exercices = [
       { label: R`1/ Dotation N (en €)`, answer: 200000 * 150000 / 800000, unit: '€', decimals: 0, steps: [R`$200\,000 / 800\,000 = 0{,}25$ € par pièce.`, R`$150\,000 \times 0{,}25 = 37\,500$ €.`] },
       { label: R`2/ Compte débité pour la dotation`, kind: 'compte', answer: '6811', steps: [R`<strong>6811</strong> Dotations aux amortissements sur immobilisations incorporelles et corporelles.`] },
       { label: R`3/ Compte crédité (moule = outillage industriel)`, kind: 'compte', answer: '2815', hint: 'L’outillage est en 2155 ; son amortissement prend un 8 en 2e position.', steps: [R`<strong>2815</strong> (28155) Amortissements des installations, matériel et outillage industriels.`] },
+      { label: R`4/ Passe l'écriture complète de la dotation N`, kind: 'ecriture', date: '31/12/N', libelle: 'Dotation aux amortissements du moule', lines: [['6811', 37500, 0], [['2815', '28154'], 0, 37500]], steps: [R`Charge calculée de l'exercice : débit <strong>6811</strong>, 37 500 €.`, R`On ne touche pas au compte 2155 (le moule reste à son coût d'achat) : on crédite le compte d'amortissement <strong>2815</strong>, qui viendra en déduction à l'actif.`] },
     ],
   },
   {
@@ -326,6 +332,8 @@ const exercices = [
       { label: R`2/ Dépréciation au 31.12.N (en €)`, answer: 2500 * 0.7, unit: '€', decimals: 0, hint: 'Sur le HT, et la perte probable est de 70 %.', steps: [R`$2\,500 \times 70\,\% = 1\,750$ € : débit 68174, crédit 491.`] },
       { label: R`3/ Perte définitive HT au 23.06.N+1 (en €)`, answer: 2040 / 1.2, unit: '€', decimals: 0, steps: [R`Impayé TTC $= 3\,000 - 960 = 2\,040$ €.`, R`HT $= 2\,040 / 1{,}20 = 1\,700$ € → compte 654. TVA collectée récupérée : 340 €.`] },
       { label: R`4/ Compte crédité pour la reprise au 31.12.N+1`, kind: 'compte', answer: '78174', steps: [R`Débit 491 / crédit <strong>78174</strong> Reprises sur dépréciations des créances, 1 750 €.`] },
+      { label: R`5/ Passe l'écriture de dépréciation au 31.12.N`, kind: 'ecriture', date: '31.12.N', libelle: 'Dépréciation de la créance Maillard', lines: [['68174', 1750, 0], ['491', 0, 1750]], steps: [R`Charge calculée : débit <strong>68174</strong> Dotations aux dépréciations des créances, 1 750 €.`, R`La créance n'est pas diminuée directement : crédit <strong>491</strong> Dépréciations des comptes de clients.`] },
+      { label: R`6/ Passe l'écriture du règlement pour solde du 23.06.N+1`, kind: 'ecriture', date: '23.06.N+1', libelle: 'Règlement Maillard pour solde', lines: [['512', 960, 0], ['654', 1700, 0], ['44571', 340, 0], ['416', 0, 3000]], hint: 'On solde toute la créance (3 000 € TTC) : ce qu’on encaisse, la perte HT et la TVA qu’on récupère.', steps: [R`La banque reçoit 960 € : débit 512.`, R`La perte définitive est HT : $2\,040 / 1{,}2 = 1\,700$ € au débit de <strong>654</strong> Pertes sur créances irrécouvrables.`, R`La TVA collectée sur la part perdue est récupérée : débit 44571, 340 €.`, R`On solde le client douteux : crédit 416 pour 3 000 €. Contrôle : $960 + 1\,700 + 340 = 3\,000$.`] },
     ],
   },
   {
@@ -336,6 +344,44 @@ const exercices = [
       { label: R`1/ Dépréciation nécessaire pour Lucas au 31/12/N (en €)`, answer: 4800 / 1.2 * 0.6, unit: '€', decimals: 0, steps: [R`HT $= 4\,800 / 1{,}2 = 4\,000$ €. Dépréciation $= 4\,000 \times 60\,\% = 2\,400$ €.`] },
       { label: R`2/ Dotation complémentaire pour Lucas (en €)`, answer: 4800 / 1.2 * 0.6 - 1200, unit: '€', decimals: 0, steps: [R`$2\,400 - 1\,200 = 1\,200$ € : débit 68174, crédit 491.`] },
       { label: R`3/ Reprise pour Morel (en €)`, answer: 800, unit: '€', decimals: 0, steps: [R`La créance est encaissée, la dépréciation devient sans objet : reprise de 800 € (débit 491, crédit 78174).`, R`Principe de non-compensation : on n'écrit pas une dotation nette de 400 €, on passe les deux écritures.`] },
+    ],
+  },
+
+  // ═══════════════════════ JOURNAL (saisie d'écritures) ═══════════════════════
+  {
+    id: 'j1', set: 'journal', num: 'J1', chapter: 'comptes', level: 1, notions: ['ecriture'],
+    title: 'Création de l’entreprise Dupuis (sans TVA)',
+    statement: R`Reprends les opérations de janvier de l'entreprise Dupuis (exercice simplifié, <strong>sans TVA</strong>). Pour chaque opération, tape les numéros de compte : le libellé s'affiche tout seul. Mets chaque montant au <strong>débit</strong> ou au <strong>crédit</strong>, et vérifie que l'écriture est équilibrée.`,
+    questions: [
+      { label: R`1/ M. Dupuis apporte 20 000 € sur le compte bancaire de l'entreprise.`, kind: 'ecriture', date: '02/01/N', libelle: 'Apport en capital', lines: [['512', 20000, 0], ['101', 0, 20000]], steps: [R`L'argent arrive à la banque : <strong>débit 512</strong> (un compte d'actif augmente au débit).`, R`L'entreprise « doit » cet apport à son propriétaire : <strong>crédit 101</strong> Capital (une ressource augmente au crédit).`] },
+      { label: R`2/ La banque accorde un emprunt de 10 000 €, versé sur le compte.`, kind: 'ecriture', date: '05/01/N', libelle: 'Déblocage de l’emprunt', lines: [['512', 10000, 0], ['164', 0, 10000]], steps: [R`La banque augmente : débit 512.`, R`Une dette apparaît : crédit <strong>164</strong> Emprunts auprès des établissements de crédit.`] },
+      { label: R`3/ Achat d'un véhicule de 12 000 €, payable dans 30 jours.`, kind: 'ecriture', date: '08/01/N', libelle: 'Achat du véhicule', lines: [['2182', 12000, 0], ['404', 0, 12000]], hint: 'Un véhicule est une immobilisation ; le fournisseur n’est pas un fournisseur de marchandises.', steps: [R`Le véhicule reste plusieurs années : c'est une <strong>immobilisation</strong>, débit 2182 Matériel de transport (et non une charge).`, R`Dette envers un fournisseur d'immobilisation : crédit <strong>404</strong> (et non 401, réservé aux achats courants).`] },
+      { label: R`4/ Achat de marchandises à crédit : 18 000 €.`, kind: 'ecriture', date: '10/01/N', libelle: 'Achat de marchandises', lines: [['607', 18000, 0], ['401', 0, 18000]], steps: [R`Charge : débit 607 Achats de marchandises.`, R`Dette fournisseur : crédit 401.`] },
+      { label: R`5/ Ventes de marchandises à crédit : 20 000 €.`, kind: 'ecriture', date: '15/01/N', libelle: 'Ventes de marchandises', lines: [['411', 20000, 0], ['707', 0, 20000]], steps: [R`Le client nous doit 20 000 € : débit 411 Clients.`, R`Produit : crédit 707 Ventes de marchandises.`] },
+      { label: R`6/ Salaire du mois : 1 200 €, payé par virement le jour même.`, kind: 'ecriture', date: '31/01/N', libelle: 'Salaire de janvier', lines: [[['641', '6411'], 1200, 0], ['512', 0, 1200]], hint: 'Version courte : la charge, et la banque qui paie.', steps: [R`Charge de personnel : débit <strong>641</strong> Rémunérations du personnel.`, R`Payé tout de suite : crédit 512. (En pratique on passe souvent par le 421 « Personnel, rémunérations dues » : débit 641 / crédit 421, puis débit 421 / crédit 512.)`] },
+    ],
+  },
+  {
+    id: 'j2', set: 'journal', num: 'J2', chapter: 'tva', level: 2, notions: ['ecriture', 'tva-ht-ttc'],
+    title: 'Achats et ventes avec TVA à 20 %',
+    statement: R`La SARL Atelier Lumière (TVA à 20 %) enregistre ses opérations de mars. Rappel : les charges et les produits s'enregistrent <strong>HT</strong>, le tiers (client, fournisseur, banque) pour le <strong>TTC</strong>.`,
+    questions: [
+      { label: R`1/ Achat de marchandises à crédit : 5 000 € HT.`, kind: 'ecriture', date: '03/03/N', libelle: 'Facture fournisseur F-118', lines: [['607', 5000, 0], ['44566', 1000, 0], ['401', 0, 6000]], steps: [R`TVA $= 5\,000 \times 20\,\% = 1\,000$ € ; TTC $= 6\,000$ €.`, R`Débit 607 (HT) et débit <strong>44566</strong> TVA déductible sur autres biens et services.`, R`Crédit 401 pour le TTC.`] },
+      { label: R`2/ Vente de marchandises à crédit : 8 000 € HT.`, kind: 'ecriture', date: '07/03/N', libelle: 'Facture client V-042', lines: [['411', 9600, 0], ['707', 0, 8000], ['44571', 0, 1600]], steps: [R`TVA $= 1\,600$ € ; TTC $= 9\,600$ €.`, R`Le client doit le TTC : débit 411, 9 600 €.`, R`Crédit 707 (HT) et crédit <strong>44571</strong> TVA collectée (dette envers l'État).`] },
+      { label: R`3/ Achat d'un ordinateur payé par chèque : 1 500 € HT.`, kind: 'ecriture', date: '12/03/N', libelle: 'Achat ordinateur', lines: [['2183', 1500, 0], ['44562', 300, 0], ['512', 0, 1800]], hint: 'Immobilisation : la TVA va dans un compte de TVA différent de celui des achats courants.', steps: [R`Immobilisation : débit 2183 Matériel de bureau et informatique, 1 500 €.`, R`TVA sur immobilisation : débit <strong>44562</strong> (et non 44566), 300 €.`, R`Payé par chèque : crédit 512, 1 800 €.`] },
+      { label: R`4/ Facture d'électricité prélevée : 250 € HT.`, kind: 'ecriture', date: '20/03/N', libelle: 'Électricité de mars', lines: [['6061', 250, 0], ['44566', 50, 0], ['512', 0, 300]], steps: [R`Fourniture non stockable : débit <strong>6061</strong>, 250 €.`, R`TVA déductible : débit 44566, 50 €.`, R`Prélèvement : crédit 512, 300 €.`] },
+      { label: R`5/ Le client de la vente du 7 mars règle sa facture par virement.`, kind: 'ecriture', date: '28/03/N', libelle: 'Règlement facture V-042', lines: [['512', 9600, 0], ['411', 0, 9600]], steps: [R`La banque reçoit le TTC : débit 512, 9 600 €.`, R`La créance disparaît : crédit 411. On ne touche plus à la TVA ni au 707.`] },
+    ],
+  },
+  {
+    id: 'j3', set: 'journal', num: 'J3', chapter: 'amortissements', level: 2, notions: ['ecriture', 'amort-lineaire'],
+    title: 'Amortir puis céder un bien : d’où vient la VNC',
+    statement: R`C'est la logique du bilan de Mme Dauphin (« camionnette 20 500 €, amortie 4 100 »). Une camionnette est achetée 20 500 € HT le 2 janvier N, payée par virement. Durée d'utilisation : 5 ans, amortissement linéaire. On ne modifie jamais le compte 2182 : l'usure s'accumule dans le compte 28182, et le bilan affiche brut − amortissements = VNC.`,
+    questions: [
+      { label: R`1/ Achat de la camionnette (TVA récupérable 20 %).`, kind: 'ecriture', date: '02/01/N', libelle: 'Achat camionnette', lines: [['2182', 20500, 0], ['44562', 4100, 0], ['512', 0, 24600]], steps: [R`Débit 2182 Matériel de transport pour le HT : 20 500 € (c'est la <strong>valeur brute</strong>).`, R`Débit 44562 pour la TVA : 4 100 €. Crédit 512 pour le TTC : 24 600 €.`] },
+      { label: R`2/ Dotation aux amortissements au 31/12/N.`, kind: 'ecriture', date: '31/12/N', libelle: 'Dotation N', lines: [['6811', 4100, 0], ['28182', 0, 4100]], steps: [R`Annuité $= 20\,500 / 5 = 4\,100$ € (année complète).`, R`Débit 6811 (charge) ; crédit <strong>28182</strong> Amortissements du matériel de transport. Le 2182 reste à 20 500 €.`, R`Au bilan du 31/12/N : brut 20 500 − amortissements 4 100 = <strong>VNC 16 400 €</strong>, exactement la présentation de Mme Dauphin.`] },
+      { label: R`3/ VNC de la camionnette au 31/12/N+2 (en €)`, answer: 20500 - 3 * 4100, unit: '€', decimals: 0, steps: [R`Cumul des amortissements après 3 ans : $3 \times 4\,100 = 12\,300$ €.`, R`VNC $= 20\,500 - 12\,300 = 8\,200$ €.`] },
+      { label: R`4/ Le 31/12/N+2 (après la dotation), la camionnette est sortie du patrimoine. Passe l'écriture de sortie.`, kind: 'ecriture', date: '31/12/N+2', libelle: 'Sortie de la camionnette', lines: [['28182', 12300, 0], ['657', 8200, 0], ['2182', 0, 20500]], hint: 'On solde le 2182 (crédit) et le 28182 (débit) ; la différence est une charge.', steps: [R`On solde le compte d'immobilisation : crédit 2182, 20 500 €.`, R`On solde les amortissements accumulés : débit 28182, 12 300 €.`, R`La VNC (8 200 €) devient une charge : débit <strong>657</strong>. Le prix de vente éventuel irait au crédit du 757.`] },
     ],
   },
 
@@ -357,6 +403,7 @@ const exercices = [
       { label: R`1/ Valeur nette comptable (en €)`, answer: 9000, unit: '€', decimals: 0, steps: [R`$40\,000 - 31\,000 = 9\,000$ €.`] },
       { label: R`2/ Compte du prix de cession`, kind: 'compte', answer: '757', steps: [R`Depuis 2025 : <strong>757</strong> Produits des cessions d'immobilisations (exploitation). Avant : 775 (exceptionnel).`] },
       { label: R`3/ Incidence de la cession sur le résultat (en €, négatif si moins-value)`, answer: 6500 - 9000, unit: '€', decimals: 0, steps: [R`Produit 757 : 6 500 € ; charge 657 (VNC) : 9 000 €.`, R`$6\,500 - 9\,000 = -2\,500$ € : moins-value de cession.`] },
+      { label: R`4/ Passe l'écriture de sortie de la machine du patrimoine (compte 2154)`, kind: 'ecriture', libelle: 'Sortie de la machine cédée', lines: [[['28154', '2815'], 31000, 0], ['657', 9000, 0], [['2154', '215'], 0, 40000]], hint: 'On annule les amortissements, on solde le compte de la machine, la différence (la VNC) est une charge.', steps: [R`La machine figure à l'actif à son coût d'achat (40 000 €) : on la sort en créditant <strong>2154</strong>.`, R`On annule aussi les amortissements accumulés : débit <strong>28154</strong>, 31 000 €.`, R`Ce qui reste, la VNC ($40\,000 - 31\,000 = 9\,000$ €), est la charge de la cession : débit <strong>657</strong> Valeurs comptables des immobilisations cédées.`] },
     ],
   },
   {

@@ -147,7 +147,11 @@ export default [
 <li><strong>Capitaux propres</strong> : capital 40 000 + réserve légale 1 000 + autres réserves 8 600 + résultat 10 200 = <strong>59 800 €</strong>.</li>
 <li><strong>Dettes</strong> : emprunt 29 250 + fournisseurs 11 020 + dettes sociales 16 610 + dettes fiscales $1\,880 + 440 = 2\,320$. Total : <strong>59 200 €</strong>.</li>
 <li>Contrôle : $98\,100 + 20\,900 = 119\,000$ et $59\,800 + 59\,200 = 119\,000$. <strong>Bilan équilibré à 119 000 €</strong>.</li>
-</ol></div>`,
+</ol></div>
+<div class="box astuce"><h4>Que veut dire « matériel 28 500 € (amorti 17 100) » ?</h4>
+<p><strong>28 500 €</strong> est le prix d'achat du matériel : c'est sa <strong>valeur brute</strong>, qui ne change jamais dans le compte 2154. <strong>17 100 €</strong> est l'usure déjà constatée depuis l'achat : la somme des dotations aux amortissements des années passées (compte 2815).</p>
+<p>Le bilan doit montrer ce que le bien <strong>vaut encore</strong> pour l'entreprise : on retire l'usure du prix d'achat. $28\,500 - 17\,100 = 11\,400$ € de <strong>valeur nette comptable</strong> (VNC). Si l'on gardait 28 500 €, on ferait comme si le matériel était neuf, et l'actif serait surévalué.</p>
+<p>Exemple pour la camionnette : 20 500 € sur 5 ans, soit 4 100 € d'usure par an. « Amortie 4 100 » veut dire qu'elle a 1 an : il reste 16 400 €. L'exercice <strong>Journal J3</strong> fait passer ces écritures pas à pas.</p></div>`,
       },
     ],
   },

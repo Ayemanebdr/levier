@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { mountWidgets } from './widgets.js';
 import { mascot, sticker } from './art.js';
 import { initWorkbench } from './workbench.js';
+import { htmlToMd, askClaude } from './export.js';
 import { viewToolsCompta } from './tools-compta.js';
 import { viewToolsSap } from './tools-sap.js';
 import { initSync, onSync, info as syncInfo, createCode, joinCode, leave as leaveSync, syncNow, formatCode } from './sync.js';
@@ -135,7 +136,7 @@ function questionBlock(q, opts = {}) {
   const el = h(`<div class="q">
     <div class="q-label">${opts.number ? `<span class="q-n">${opts.number}</span>` : ''}<div>${q.label}</div></div>
     <div class="q-row">
-      ${q.kind === 'choice' ? `<div class="choices" role="radiogroup">${q.options.map((o, i) => `<button type="button" class="choice" data-c="${i}" role="radio" aria-checked="false">${o}</button>`).join('')}<input type="hidden"></div>`
+      ${q.kind === 'ecriture' ? `<input type="hidden" class="js-val">${journalGrid(q)}` : q.kind === 'choice' ? `<div class="choices" role="radiogroup">${q.options.map((o, i) => `<button type="button" class="choice" data-c="${i}" role="radio" aria-checked="false">${o}</button>`).join('')}<input type="hidden"></div>`
       : `<div class="ans ${q.kind === 'compte' || q.kind === 'texte' ? 'acc' : ''}"><input type="text" inputmode="${q.kind === 'compte' ? 'numeric' : q.kind === 'texte' ? 'text' : 'decimal'}" autocapitalize="${q.kind === 'texte' ? 'characters' : 'off'}" autocomplete="off" spellcheck="false" placeholder="${q.kind === 'compte' ? 'N° de compte' : q.kind === 'texte' ? (q.placeholder || 'Code') : 'Ta réponse'}"><span class="unit">${esc(q.unit === '%' ? '%' : q.unit === '€' ? '€' : q.unit || '')}</span></div>`}
       ${opts.exam ? '' : `<button class="btn" data-a="check">${icon('check')}Vérifier</button>
       ${q.hint ? `<button class="btn ghost" data-a="hint">${icon('lightbulb')}Indice</button>` : ''}
@@ -144,9 +145,10 @@ function questionBlock(q, opts = {}) {
     <div class="fb" aria-live="polite"></div>
     <div class="hint" hidden>${q.hint || ''}</div>
     <div class="sol" hidden><div class="sol-head">${icon('book-marked')}<b>Correction pas à pas</b><span class="sol-ctrl"><button class="btn sm ghost" data-a="next">Étape suivante</button><button class="btn sm ghost" data-a="all">Tout afficher</button></span></div><ol class="steps-list">${(q.steps || []).map(s => `<li hidden>${s}</li>`).join('')}</ol>
-    <p class="expected">Réponse attendue : <b>${fmtAnswer(q)}</b></p></div>
+    ${q.kind === 'ecriture' ? `<div class="expected">Écriture attendue :${journalHTML(q.lines, q.date, q.libelle)}</div>` : `<p class="expected">Réponse attendue : <b>${fmtAnswer(q)}</b></p>`}</div>
   </div>`);
-  const inp = $('input', el), fb = $('.fb', el);
+  const inp = q.kind === 'ecriture' ? $('.js-val', el) : $('input', el), fb = $('.fb', el);
+  const grid = q.kind === 'ecriture' ? journalGridApi($('.jsaisie', el)) : null;
   let tries = 0, solved = false, revealed = false;
   const prev = opts.key && store.get().ex[opts.key];
   if (prev && !opts.fresh) { el.classList.add(prev.status === 'ok' || prev.status === 'close' ? 'was-ok' : 'was-ko'); }
@@ -162,7 +164,12 @@ function questionBlock(q, opts = {}) {
   };
   const doCheck = () => {
     let st;
-    if (q.kind === 'choice') {
+    let detail = '';
+    if (q.kind === 'ecriture') {
+      const res = grid.check(q.lines);
+      if (res.empty) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Remplis au moins une ligne : n° de compte, puis le montant au débit ou au crédit.`; return null; }
+      st = res.status; detail = res.msg;
+    } else if (q.kind === 'choice') {
       const v = parseInt(inp.value, 10);
       if (!isFinite(v)) { fb.className = 'fb warn'; fb.innerHTML = `${icon('info')}Choisis une réponse.`; return null; }
       st = v === q.answer ? 'ok' : 'ko';
@@ -183,7 +190,8 @@ function questionBlock(q, opts = {}) {
     tries++;
     if (opts.exam) return st;
     el.classList.remove('ok', 'close', 'ko'); el.classList.add(st);
-    if (st === 'ok') fb.innerHTML = `${icon('circle-check')}<span><b>Exact !</b> ${tries === 1 ? 'Du premier coup.' : ''}</span>`;
+    if (q.kind === 'ecriture') fb.innerHTML = `${icon(st === 'ko' ? 'circle-x' : 'circle-check')}<span><b>${st === 'ok' ? 'Écriture exacte !' : st === 'close' ? 'Presque : les montants sont bons' : 'Pas encore.'}</b> ${detail}</span>`;
+    else if (st === 'ok') fb.innerHTML = `${icon('circle-check')}<span><b>Exact !</b> ${tries === 1 ? 'Du premier coup.' : ''}</span>`;
     else if (st === 'close') fb.innerHTML = q.kind === 'compte' ? `${icon('circle-check')}<span><b>Bonne famille de compte</b> — le compte précis attendu : ${fmtAnswer(q)}.</span>` : `${icon('circle-check')}<span><b>Juste</b> — petit écart d'arrondi. Valeur précise : ${fmtAnswer(q)}.</span>`;
     else fb.innerHTML = `${icon('circle-x')}<span><b>Pas encore.</b> ${tries >= 2 ? 'Regarde l\'indice ou la première étape de la correction.' : S.retryTip || 'Vérifie les unités (taux et durée) et réessaie.'}</span>`;
     fb.className = 'fb ' + st;
@@ -206,7 +214,7 @@ function questionBlock(q, opts = {}) {
     inp.value = b.dataset.c;
     $$('.choice', el).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
   }));
-  el.api = { check: doCheck, reveal: () => { reveal(); showStep(true); }, value: () => inp.value, lock: () => { inp.disabled = true; $$('.choice', el).forEach(x => { x.disabled = true; if (+x.dataset.c === q.answer && q.kind === 'choice') x.classList.add('good'); }); } };
+  el.api = { check: doCheck, reveal: () => { reveal(); showStep(true); }, value: () => grid ? grid.value() : inp.value, lock: () => { inp.disabled = true; grid?.lock(); $$('.choice', el).forEach(x => { x.disabled = true; if (+x.dataset.c === q.answer && q.kind === 'choice') x.classList.add('good'); }); } };
   return el;
 }
 /** Compare deux numéros de compte : 607000 = 607 ; un niveau de détail d'écart = « close » */
@@ -218,6 +226,7 @@ function checkCompte(given, expected) {
   return 'ko';
 }
 function fmtAnswer(q) {
+  if (q.kind === 'ecriture') return journalText(q.lines);
   if (q.kind === 'choice') return q.options[q.answer].replace(/<[^>]+>/g, '');
   if (q.kind === 'texte') return [].concat(q.answer)[0] + (q.answerNote ? ' — ' + q.answerNote : '');
   if (q.kind === 'compte') { const a = [].concat(q.answer)[0]; return a + (S.pcg?.[a] ? ' — ' + S.pcg[a] : ''); }
@@ -225,6 +234,135 @@ function fmtAnswer(q) {
   const v = fmt(q.answer, d).replace(/,0+$/, d ? (q.unit === '€' && d === 2 ? ',00' : '') : '');
   return v + (q.unit === '%' ? ' %' : q.unit === '€' ? ' €' : q.unit ? ' ' + q.unit : '');
 }
+
+// ─────────── Saisie d'écritures comptables (question kind: 'ecriture')
+// q.lines = [[compte | [comptes acceptés], débit, crédit], …] ; q.date / q.libelle facultatifs.
+const fmtM = v => (v ? fmt(v, 2) : '');
+const normAcc = x => String(x).replace(/\D/g, '');
+/** Libellé PCG d'un numéro tapé : exact, sinon compte « famille » le plus proche */
+function pcgLabel(code) {
+  const pcg = S.pcg; const n = normAcc(code);
+  if (!pcg || !n) return null;
+  if (pcg[n]) return { lab: pcg[n], exact: true, acc: n };
+  const z = n.replace(/0+$/, '');
+  if (z && pcg[z]) return { lab: pcg[z], exact: true, acc: z };
+  for (let k = z.length - 1; k >= 2; k--) if (pcg[z.slice(0, k)]) return { lab: pcg[z.slice(0, k)], exact: false, acc: z.slice(0, k) };
+  return { lab: null };
+}
+function journalHTML(lines, date, lib) {
+  const acc = c => [].concat(c)[0];
+  return `<table class="jnl"><thead><tr><th colspan="3">${date || 'Journal'}</th><th>Débit</th><th>Crédit</th></tr></thead><tbody>${lines.map(([c, d, cr]) => { const a = acc(c), l = S.pcg?.[a] || pcgLabel(a)?.lab || ''; return `<tr><td class="cd">${d ? a : ''}</td><td class="cc">${d ? '' : a}</td><td class="${d ? '' : 'lc'}">${esc(l)}</td><td class="m">${fmtM(d)}</td><td class="m">${fmtM(cr)}</td></tr>`; }).join('')}${lib ? `<tr class="lib"><td></td><td></td><td colspan="3">« ${lib} »</td></tr>` : ''}</tbody></table>`;
+}
+function journalText(lines) {
+  return lines.map(([c, d, cr]) => { const a = [].concat(c)[0]; return `${d ? 'Débit ' : 'Crédit'} ${a} ${S.pcg?.[a] || pcgLabel(a)?.lab || ''} : ${fmt(d || cr, 2)} €`; }).join(' ; ');
+}
+function journalGrid(q) {
+  const n = Math.max(2, Math.min(3, q.lines.length));
+  return `<div class="jsaisie">${q.date || q.libelle ? `<div class="js-cap">${q.date ? `<b>${q.date}</b>` : ''}${q.libelle ? `<span>« ${q.libelle} »</span>` : ''}</div>` : ''}
+    <div class="js-head"><span>Compte</span><span>Libellé</span><span>Débit</span><span>Crédit</span><span></span></div>
+    <div class="js-rows">${Array.from({ length: n }, () => journalRow()).join('')}</div>
+    <div class="js-foot"><button type="button" class="btn sm ghost" data-j="add">${icon('plus')}Ligne</button><span class="js-tot"></span></div></div>`;
+}
+function journalRow() {
+  return `<div class="js-row"><input class="js-acc" inputmode="numeric" autocomplete="off" placeholder="N°" aria-label="Numéro de compte"><span class="js-lab"></span><input class="js-amt js-d" inputmode="decimal" autocomplete="off" placeholder="Débit" aria-label="Débit"><input class="js-amt js-c" inputmode="decimal" autocomplete="off" placeholder="Crédit" aria-label="Crédit"><button type="button" class="js-del" data-j="del" title="Supprimer la ligne" aria-label="Supprimer la ligne">${icon('x')}</button></div>`;
+}
+function journalGridApi(box) {
+  const rowsEl = $('.js-rows', box), tot = $('.js-tot', box);
+  const rows = () => $$('.js-row', box);
+  const read = () => rows().map(r => ({ r, acc: normAcc($('.js-acc', r).value), d: parseAnswer($('.js-d', r).value) || 0, c: parseAnswer($('.js-c', r).value) || 0 }))
+    .filter(x => x.acc || x.d || x.c);
+  const label = r => {
+    const v = $('.js-acc', r).value, L = pcgLabel(v), lab = $('.js-lab', r);
+    lab.className = 'js-lab' + (L && !L.exact && L.lab ? ' approx' : '') + (L && !L.lab ? ' unk' : '');
+    lab.textContent = !v ? '' : !L ? '' : L.lab ? (L.exact ? L.lab : `${L.acc} · ${L.lab}`) : 'Compte introuvable';
+  };
+  const totals = () => {
+    const l = read(), D = l.reduce((a, x) => a + x.d, 0), C = l.reduce((a, x) => a + x.c, 0);
+    const bal = Math.abs(D - C) < 0.005;
+    tot.className = 'js-tot' + (D || C ? (bal ? ' bal' : ' unbal') : '');
+    tot.innerHTML = D || C ? `Débit <b>${fmt(D, 2)}</b> · Crédit <b>${fmt(C, 2)}</b>${bal ? ` ${icon('check')}équilibrée` : ` · écart ${fmt(Math.abs(D - C), 2)}`}` : '';
+  };
+  box.addEventListener('input', e => {
+    const r = e.target.closest('.js-row'); if (!r) return;
+    if (e.target.classList.contains('js-acc')) label(r);
+    // un montant au débit vide le crédit de la même ligne, et inversement
+    if (e.target.classList.contains('js-d') && e.target.value) $('.js-c', r).value = '';
+    if (e.target.classList.contains('js-c') && e.target.value) $('.js-d', r).value = '';
+    rows().forEach(x => x.classList.remove('ok', 'close', 'ko'));
+    if (r === rows().at(-1) && e.target.value) rowsEl.insertAdjacentHTML('beforeend', journalRow());
+    totals();
+  });
+  box.addEventListener('click', e => {
+    const j = e.target.closest('[data-j]')?.dataset.j; if (!j || box.classList.contains('locked')) return;
+    if (j === 'add') { rowsEl.insertAdjacentHTML('beforeend', journalRow()); $('.js-row:last-child .js-acc', box).focus(); }
+    if (j === 'del') { const r = e.target.closest('.js-row'); if (rows().length > 1) r.remove(); else $$('input', r).forEach(i => { i.value = ''; }), label(r); totals(); }
+  });
+  box.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const ins = $$('input', box), i = ins.indexOf(e.target);
+    if (ins[i + 1]) ins[i + 1].focus(); else box.closest('.q')?.querySelector('[data-a=check]')?.click();
+  });
+  return {
+    value: () => (read().length ? 'saisie' : ''),
+    lock: () => { box.classList.add('locked'); $$('input', box).forEach(i => { i.disabled = true; }); },
+    check(expected) {
+      const given = read();
+      if (!given.length) return { empty: true };
+      const exp = expected.map(([c, d, cr]) => ({ accs: [].concat(c).map(String), side: d ? 'd' : 'c', amt: d || cr, used: false }));
+      const same = (a, b) => Math.abs(a - b) < 0.015;
+      given.forEach(g => { g.side = g.d && !g.c ? 'd' : g.c && !g.d ? 'c' : null; g.amt = g.d || g.c; g.res = 'ko'; g.why = ''; });
+      // 1) compte exact + bon sens + bon montant, 2) même chose avec un compte « famille »
+      for (const pass of ['ok', 'close']) given.filter(g => g.res === 'ko').forEach(g => {
+        const e = exp.find(x => !x.used && x.side === g.side && same(x.amt, g.amt) && x.accs.some(a => checkCompte(g.acc, a) === pass));
+        if (e) { e.used = true; g.res = pass; }
+      });
+      // explications pour les lignes fausses
+      given.filter(g => g.res === 'ko').forEach(g => {
+        const left = exp.filter(x => !x.used);
+        if (!g.acc) g.why = 'numéro de compte manquant';
+        else if (!g.side) g.why = 'mets le montant au débit OU au crédit';
+        else if (left.some(x => x.accs.some(a => checkCompte(g.acc, a) !== 'ko') && x.side !== g.side)) g.why = 'bon compte, mais pas du bon côté';
+        else if (left.some(x => x.accs.some(a => checkCompte(g.acc, a) !== 'ko'))) g.why = 'bon compte, montant à revoir';
+        else if (left.some(x => x.side === g.side && same(x.amt, g.amt))) g.why = 'bon montant, mais pas le bon compte';
+        else g.why = 'ligne inattendue';
+      });
+      rows().forEach(r => r.classList.remove('ok', 'close', 'ko'));
+      given.forEach(g => { g.r.classList.add(g.res); g.r.title = g.why; });
+      const okN = given.filter(g => g.res !== 'ko').length, missing = exp.filter(x => !x.used).length;
+      const D = given.reduce((a, x) => a + x.d, 0), C = given.reduce((a, x) => a + x.c, 0);
+      let status = !missing && okN === given.length ? (given.some(g => g.res === 'close') ? 'close' : 'ok') : 'ko';
+      const parts = [];
+      if (status === 'ok') parts.push(`${exp.length} lignes justes, débit = crédit = ${fmt(D, 2)} €.`);
+      if (status === 'close') parts.push('Un compte est juste mais pas assez précis (compte « famille ») : regarde la correction.');
+      if (status === 'ko') {
+        parts.push(`${okN} ligne${okN > 1 ? 's' : ''} juste${okN > 1 ? 's' : ''} sur ${exp.length}.`);
+        const bad = given.filter(g => g.res === 'ko' && g.why).map(g => `<b>${g.acc || '?'}</b> : ${g.why}`);
+        if (bad.length) parts.push(bad.join(' · ') + '.');
+        if (missing && okN === given.length) parts.push(`Il manque ${missing} ligne${missing > 1 ? 's' : ''}.`);
+        if (Math.abs(D - C) >= 0.005) parts.push(`Ton écriture n'est pas équilibrée (écart ${fmt(Math.abs(D - C), 2)} €).`);
+      }
+      return { status, msg: parts.join(' ') };
+    },
+  };
+}
+
+// ─────────── « Demander à Claude » : exercice + correction en texte, en une action
+function journalMd(lines) {
+  return ['| Compte | Libellé | Débit | Crédit |', '| --- | --- | ---: | ---: |', ...lines.map(([c, d, cr]) => { const a = [].concat(c)[0]; return `| ${a} | ${S.pcg?.[a] || pcgLabel(a)?.lab || ''} | ${fmtM(d)} | ${fmtM(cr)} |`; })].join('\n');
+}
+function exerciseMd({ what, title, chapter, statement, questions }) {
+  const c = chapter && chap(chapter);
+  let t = `Je révise « ${S.name} » (${S.school || 'M1'})${c ? `, chapitre ${c.num} : ${c.title}` : ''}. Voici ${what}, avec sa correction. J'ai une question dessus (en bas).\n\n# ${htmlToMd(title)}\n\n## Énoncé\n\n${htmlToMd(statement)}`;
+  questions.forEach((q, i) => {
+    t += `\n\n## ${questions.length > 1 ? `Question ${i + 1}` : 'Question'}\n\n${htmlToMd(q.label)}`;
+    if (q.kind === 'choice') t += '\n\n' + q.options.map((o, k) => `${String.fromCharCode(65 + k)}. ${htmlToMd(o)}`).join('\n');
+    if (q.steps?.length) t += '\n\n**Correction :**\n\n' + q.steps.map((x, k) => `${k + 1}. ${htmlToMd(x)}`).join('\n');
+    t += q.kind === 'ecriture' ? `\n\n**Écriture attendue${q.date ? ` (${q.date})` : ''} :**\n\n${journalMd(q.lines)}` : `\n\n**Réponse attendue :** ${fmtAnswer(q)}`;
+  });
+  return t;
+}
+const askBtn = (label = 'Demander à Claude') => `<button type="button" class="btn sm ghost ask-btn" data-ask>${icon('message-circle')}${label}</button>`;
 
 // ════════════════════════════ Vues ════════════════════════════
 const routes = {
@@ -254,6 +392,7 @@ function render() {
   const enabled = !!(ex || ['entrainement', 'defi', 'examen'].includes(r0) || (r0 === 'quiz' && parts[1]) || (r0 === 'cours' && parts[1]));
   const key = ex ? `${S.id}:ex:${ex.id}` : r0 === 'cours' ? `${S.id}:cours:${parts[1]}` : `${S.id}:${r0}`;
   const label = ex ? `${S.sets[ex.set].short} ${ex.num}` : r0 === 'cours' ? (chap(parts[1])?.title || '') : r0 === 'examen' ? 'Examen blanc' : r0 === 'quiz' ? 'Quiz' : 'Entraînement';
+  if (wb && wb.subj !== S.id) { wb.setSubject(S.templates, S.sheetHint); wb.subj = S.id; }
   wb?.setContext(key, label, enabled);
   $('#more-btn')?.classList.toggle('active', ['fiches', 'quiz', 'examen', 'outils', 'suivi', 'matieres'].includes(parts[0]));
   renderMath(view);
@@ -388,10 +527,29 @@ function viewCourse(chapId, secId) {
     <article class="lesson">
       <header class="lesson-hero bg-${c.color}">${icon(c.icon, 'big-ic')}<span class="chip-n">Chapitre ${c.num}</span><h1>${c.title}</h1><p>${c.subtitle} · ${c.source}</p></header>
       ${c.sections.map((s, i) => `<section class="lsec" id="sec-${s.id}"><div class="lsec-h"><span class="lsec-n">${c.num}.${i + 1}</span><h2>${s.title}</h2></div>${s.html}
-        <button class="btn sm ${st.read[`${S.id}:${s.id}`] ? 'done' : 'ghost'} mark" data-read="${s.id}">${icon(st.read[`${S.id}:${s.id}`] ? 'circle-check' : 'check')}${st.read[`${S.id}:${s.id}`] ? 'Compris' : "J'ai compris  ·  +5 XP"}</button></section>`).join('')}
+        <div class="lsec-foot"><button type="button" class="btn sm ghost ask-btn" data-asksec="${s.id}">${icon('message-circle')}Une question sur cette partie ?</button>
+        <button class="btn sm ${st.read[`${S.id}:${s.id}`] ? 'done' : 'ghost'} mark" data-read="${s.id}">${icon(st.read[`${S.id}:${s.id}`] ? 'circle-check' : 'check')}${st.read[`${S.id}:${s.id}`] ? 'Compris' : "J'ai compris  ·  +5 XP"}</button></div></section>`).join('')}
       <nav class="pager">${prev ? `<a href="#/cours/${prev.id}">${icon('chevron-left')}<span><small>Précédent</small>${prev.title}</span></a>` : '<span></span>'}${next ? `<a href="#/cours/${next.id}" class="nx"><span><small>Suivant</small>${next.title}</span>${icon('chevron-right')}</a>` : `<a href="#/exercices" class="nx"><span><small>Ensuite</small>Les exercices</span>${icon('chevron-right')}</a>`}</nav>
     </article>
   </div>`;
+  // « Demander à Claude » : un exemple (avec ses données et toutes ses étapes) ou une partie entière
+  const ctxMd = (sec) => `Je révise « ${S.name} » (${S.school || 'M1'}), chapitre ${c.num} : ${c.title}, partie « ${sec.querySelector('h2')?.textContent || ''} ».`;
+  $$('.exemple', view).forEach(ex => {
+    const b = h(`<button type="button" class="ask-mini" title="Copier l'exemple et sa solution pour poser une question à Claude">${icon('message-circle')}<span>Demander à Claude</span></button>`);
+    ex.prepend(b);
+    b.onclick = () => {
+      // données de l'exemple : les paragraphes et tableaux juste avant lui
+      const before = []; let p = ex.previousElementSibling;
+      while (p && before.length < 4 && !p.matches('.exemple, .box, .lsec-h, .lsec-foot, h2, h3')) { before.unshift(p); p = p.previousElementSibling; }
+      const sec = ex.closest('.lsec');
+      askClaude(`${ctxMd(sec)} Voici un exemple résolu du cours. J'ai une question dessus (en bas).\n\n${before.map(x => htmlToMd(x)).join('\n\n')}\n\n${htmlToMd(ex)}`, { toast, title: "Demander à Claude sur l'exemple" });
+    };
+  });
+  $$('[data-asksec]', view).forEach(b => b.onclick = () => {
+    const sec = b.closest('.lsec'), clone = sec.cloneNode(true);
+    clone.querySelectorAll('.lsec-foot, .lsec-n, .ask-mini, .ex-ctrl').forEach(x => x.remove());
+    askClaude(`${ctxMd(sec)} Voici cette partie du cours. J'ai une question dessus (en bas).\n\n${htmlToMd(clone)}`, { toast, title: 'Demander à Claude sur cette partie' });
+  });
   // Exemples résolus : révélation étape par étape
   $$('.exemple', view).forEach(ex => {
     const steps = $$('.steps > li', ex);
@@ -443,11 +601,12 @@ function viewExercise(id) {
     <header class="ex-head"><span class="ex-big bg-${chap(e.chapter).color}">${e.num}</span><div><div class="meta"><span class="tag ${chap(e.chapter).color}" style="margin:0">${S.sets[e.set].short}</span>${chap(e.chapter).title} ${levelDots(e.level)}</div><h1>${e.title}</h1></div></header>
     <div class="statement">${e.statement}</div>
     <div class="qs"></div>
-    <div class="ex-foot"><a class="btn ghost" href="#/cours/${e.chapter}">${icon('book-open')}Revoir le cours</a>${e.notions[0] && S.generators[e.notions[0]] ? `<a class="btn ghost" href="#/entrainement/${e.notions[0]}">${icon('shuffle')}Exercices similaires</a>` : ''}</div>
+    <div class="ex-foot">${askBtn('Une question ? Demander à Claude')}<a class="btn ghost" href="#/cours/${e.chapter}">${icon('book-open')}Revoir le cours</a>${e.notions[0] && S.generators[e.notions[0]] ? `<a class="btn ghost" href="#/entrainement/${e.notions[0]}">${icon('shuffle')}Exercices similaires</a>` : ''}</div>
     <nav class="pager">${prev ? `<a href="#/exercices/${prev.id}">${icon('chevron-left')}<span><small>Précédent</small>${prev.num} · ${prev.title}</span></a>` : '<span></span>'}${next ? `<a class="nx" href="#/exercices/${next.id}"><span><small>Suivant</small>${next.num} · ${next.title}</span>${icon('chevron-right')}</a>` : ''}</nav>
   </div>`;
   const qs = $('.qs', view);
   e.questions.forEach((q, k) => qs.append(questionBlock(q, { key: exKey(e.id, k), number: e.questions.length > 1 ? k + 1 : '' })));
+  $('[data-ask]', view).onclick = () => askClaude(exerciseMd({ what: `l'exercice ${S.sets[e.set].short} ${e.num}`, title: e.title, chapter: e.chapter, statement: e.statement, questions: e.questions }), { toast });
 }
 
 // ─────────── Entraînement (exercices générés)
@@ -489,7 +648,7 @@ function runTraining(ids, count, mode) {
     let firstOk = null, counted = false;
     view.innerHTML = `<div class="train-run"><div class="run-top"><a href="${mode === 'daily' ? '#/' : '#/entrainement'}" class="back">${icon('x')}${mode === 'daily' ? 'Quitter' : 'Arrêter'}</a><div class="run-prog">${bar(i / count)}<span>${i + 1} / ${count}</span></div><span class="score">${icon('circle-check')}${score}</span></div>
       <div class="card run-card"><span class="tag ${chap(n.chapter).color}">${n.label}</span><div class="statement">${gen.statement}</div><div class="qs"></div>
-      <div class="run-next"><button class="btn big" id="nx" disabled>Question suivante${icon('arrow-right')}</button></div></div></div>`;
+      <div class="run-next">${askBtn()}<button class="btn big" id="nx" disabled>Question suivante${icon('arrow-right')}</button></div></div></div>`;
     const qs = $('.qs', view);
     let remaining = gen.questions.length;
     const done = (ok) => {
@@ -510,6 +669,7 @@ function runTraining(ids, count, mode) {
       onFirstFail: () => { if (firstOk === null) firstOk = false; },
     })));
     $('#nx', view).onclick = () => { i++; nextQ(); };
+    $('[data-ask]', view).onclick = () => askClaude(exerciseMd({ what: `un exercice d'entraînement (${n.label})`, title: n.label, chapter: n.chapter, statement: gen.statement, questions: gen.questions }), { toast });
     renderMath(view);
     $('input', view)?.focus();
   };

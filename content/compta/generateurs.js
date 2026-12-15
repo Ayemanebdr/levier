@@ -185,19 +185,22 @@ export const generators = {
   ecriture(r) {
     const t = pick(r, [0.2, 0.2, 0.2, 0.1, 0.055]);
     const ht = step(r, 500, 30000, 50), tva = r2(ht * t), ttc = r2(ht + tva);
+    const tp = P(t * 100);
+    // [énoncé, lignes [compte, débit, crédit], explications]
     const tpl = pick(r, [
-      { s: `Vente de marchandises à crédit : ${E(ht)} HT, TVA ${P(t * 100)}.`, d: '411', c: '707', tv: '44571', third: '411', lab: 'Compte débité', ans: '411', tot: 'Montant au débit du compte client (en €)', why: 'Le client doit le TTC : débit 411 (TTC), crédit 707 (HT) et 44571 (TVA).' },
-      { s: `Achat de marchandises à crédit : ${E(ht)} HT, TVA ${P(t * 100)}.`, ans: '607', tot: 'Montant au crédit du compte fournisseur (en €)', why: 'Débit 607 (HT) et 44566 (TVA), crédit 401 (TTC).' },
-      { s: `Achat d'un ordinateur payé par chèque : ${E(ht)} HT, TVA ${P(t * 100)}.`, ans: '2183', tot: 'Montant au crédit du compte 512 (en €)', why: 'Débit 2183 (HT) et 44562 (TVA sur immobilisation), crédit 512 (TTC).' },
-      { s: `Prestation de services facturée à un client, payable à 30 jours : ${E(ht)} HT, TVA ${P(t * 100)}.`, ans: '411', tot: 'Montant au crédit du compte 706 (en €)', ht: true, why: 'Débit 411 (TTC), crédit 706 (HT) et 44571 (TVA).' },
-      { s: `Facture de réparation du matériel, réglée par virement : ${E(ht)} HT, TVA ${P(t * 100)}.`, ans: '615', tot: 'Montant au crédit du compte 512 (en €)', why: 'Débit 615 (HT) et 44566 (TVA), crédit 512 (TTC).' },
+      [`Vente de marchandises à crédit : ${E(ht)} HT, TVA ${tp}.`, [['411', ttc, 0], ['707', 0, ht], ['44571', 0, tva]], ['Le client doit le TTC : débit 411.', 'Produit HT au crédit du 707 ; TVA collectée au crédit du 44571 (dette envers l’État).']],
+      [`Achat de marchandises à crédit : ${E(ht)} HT, TVA ${tp}.`, [['607', ht, 0], ['44566', tva, 0], ['401', 0, ttc]], ['Charge HT au débit du 607 ; TVA déductible au débit du 44566.', 'Dette fournisseur pour le TTC : crédit 401.']],
+      [`Achat d'un ordinateur payé par chèque : ${E(ht)} HT, TVA ${tp}.`, [['2183', ht, 0], ['44562', tva, 0], ['512', 0, ttc]], ['Immobilisation au débit du 2183 (HT).', 'TVA sur immobilisation : 44562 (et non 44566). La banque paie le TTC : crédit 512.']],
+      [`Prestation de services facturée à un client, payable à 30 jours : ${E(ht)} HT, TVA ${tp}.`, [['411', ttc, 0], ['706', 0, ht], ['44571', 0, tva]], ['Débit 411 pour le TTC.', 'Crédit 706 Prestations de services (HT) et 44571 (TVA collectée).']],
+      [`Facture de réparation du matériel, réglée par virement : ${E(ht)} HT, TVA ${tp}.`, [['615', ht, 0], ['44566', tva, 0], ['512', 0, ttc]], ['Entretien et réparations : débit 615 (HT) ; TVA déductible 44566.', 'Payé par virement : crédit 512 (TTC).']],
+      [`Achat d'un véhicule utilitaire à crédit : ${E(ht)} HT, TVA ${tp}.`, [['2182', ht, 0], ['44562', tva, 0], ['404', 0, ttc]], ['Immobilisation : débit 2182 (HT) et 44562 (TVA sur immobilisation).', 'Fournisseur d’immobilisation : crédit 404 (et non 401).']],
+      [`Facture de publicité reçue, payable à 30 jours : ${E(ht)} HT, TVA ${tp}.`, [['623', ht, 0], ['44566', tva, 0], ['401', 0, ttc]], ['Publicité : débit 623 (HT) ; TVA déductible 44566.', 'Dette fournisseur : crédit 401 (TTC).']],
     ]);
     return {
-      statement: R`${tpl.s}<br>Passe l'écriture au journal.`,
+      statement: R`${tpl[0]}<br>Passe l'écriture au journal : tape les comptes (le libellé s'affiche), puis les montants au débit ou au crédit.`,
       questions: [
-        { label: tpl.ans === '411' ? 'Compte débité' : 'Compte de charge ou d’immobilisation débité', kind: 'compte', answer: tpl.ans, steps: [tpl.why] },
-        { label: 'Montant de la TVA (en €)', answer: tva, unit: '€', decimals: 2, steps: [R`TVA = ${E(ht, 2)} × ${P(t * 100)} = <strong>${E(tva, 2)}</strong>.`] },
-        { label: tpl.tot, answer: tpl.ht ? ht : ttc, unit: '€', decimals: 2, steps: [tpl.ht ? R`Le produit s'enregistre <strong>hors taxes</strong> : ${E(ht, 2)}.` : R`Le tiers (ou la banque) est mouvementé pour le <strong>TTC</strong> : ${E(ht, 2)} + ${E(tva, 2)} = ${E(ttc, 2)}.`] },
+        { label: 'Montant de la TVA (en €)', answer: tva, unit: '€', decimals: 2, steps: [R`TVA = ${E(ht, 2)} × ${tp} = <strong>${E(tva, 2)}</strong> ; TTC = ${E(ttc, 2)}.`] },
+        { label: "L'écriture complète", kind: 'ecriture', lines: tpl[1], hint: 'Charges et produits en HT ; le client, le fournisseur ou la banque pour le TTC.', steps: tpl[2] },
       ],
     };
   },

@@ -7,6 +7,16 @@ import { notions, generators } from './generateurs.js';
 import { pick } from '../../js/util.js';
 
 export default {
+  // Formules du brouillon (bouton « Formule »)
+  templates: [
+    ['Valeur acquise', 'Vn = C * (1 + t)^n'],
+    ['Capital', 'C = Vn * (1 + t)^-n'],
+    ['Taux', 't = (Vn / C)^(1/n) - 1'],
+    ['Durée', 'n = ln(Vn / C) / ln(1 + t)'],
+    ['Taux équivalent', 't2 = (1 + t1)^(n1/n2) - 1'],
+    ['Taux moyen', 'tm = (P1 / P0)^(1/n) - 1'],
+    ['Discriminant', 'D = b^2 - 4*a*c'],
+  ],
   id: 'maths-fi',
   name: 'Mathématiques financières',
   short: 'Maths fi',

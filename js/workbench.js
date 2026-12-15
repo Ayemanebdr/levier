@@ -21,15 +21,18 @@ const KEYS = [
   ['1', '1'], ['2', '2'], ['3', '3'], ['0', '0'], [',', ','],
 ];
 
-const TEMPLATES = [
-  ['Valeur acquise', 'Vn = C * (1 + t)^n'],
-  ['Capital', 'C = Vn * (1 + t)^-n'],
-  ['Taux', 't = (Vn / C)^(1/n) - 1'],
-  ['Durée', 'n = ln(Vn / C) / ln(1 + t)'],
-  ['Taux équivalent', 't2 = (1 + t1)^(n1/n2) - 1'],
-  ['Taux moyen', 'tm = (P1 / P0)^(1/n) - 1'],
-  ['Discriminant', 'D = b^2 - 4*a*c'],
-];
+// Formules proposées dans le brouillon : fournies par chaque matière (S.templates).
+// Chaque modèle : [libellé, texte] ; le texte peut tenir sur plusieurs lignes (« kit » à compléter).
+let TEMPLATES = [];
+const DEFAULT_HINT = `Écris ton raisonnement ici.
+Chaque ligne de calcul est calculée toute seule :
+
+ta = 1,02^2 - 1
+n = 2 + 9/12
+Vn = 9550 * (1 + ta)^n
+intérêts = Vn - 9550
+
+Clique un résultat pour le copier.`;
 
 export function initWorkbench() {
   const root = document.createElement('div');
@@ -53,18 +56,10 @@ export function initWorkbench() {
     </section>
     <section class="wb-notes">
       <div class="wb-nhead"><b>Brouillon</b><span class="wb-ctx" id="wb-ctx"></span>
-        <details class="wb-tpl"><summary>${icon('plus')}Formule</summary><div>${TEMPLATES.map(([l, f]) => `<button type="button" data-tpl="${f}"><b>${l}</b><code>${f}</code></button>`).join('')}</div></details>
+        <details class="wb-tpl"><summary>${icon('plus')}Formule</summary><div id="wb-tpls"></div></details>
         <button class="btn sm ghost" id="wb-clear" title="Effacer le brouillon">${icon('trash-2')}</button></div>
       <div class="wb-sheet">
-        <textarea id="wb-ta" spellcheck="false" wrap="off" placeholder="Écris ton raisonnement ici.
-Chaque ligne de calcul est calculée toute seule :
-
-ta = 1,02^2 - 1
-n = 2 + 9/12
-Vn = 9550 * (1 + ta)^n
-intérêts = Vn - 9550
-
-Clique un résultat pour le copier."></textarea>
+        <textarea id="wb-ta" spellcheck="false" wrap="off"></textarea>
         <div class="wb-res" id="wb-res"></div>
       </div>
     </section>
@@ -76,7 +71,7 @@ Clique un résultat pour le copier."></textarea>
   const ta = document.getElementById('wb-ta'), res = document.getElementById('wb-res');
 
   // Retient le dernier champ réponse utilisé
-  document.addEventListener('focusin', e => { if (e.target.matches('.ans input')) lastAnswerInput = e.target; });
+  document.addEventListener('focusin', e => { if (e.target.matches('.ans input, input.js-amt')) lastAnswerInput = e.target; });
 
   // ── Calculatrice
   const preview = () => {
@@ -133,7 +128,7 @@ Clique un résultat pour le copier."></textarea>
     const v = preview() ?? ans;
     const target = lastAnswerInput && document.body.contains(lastAnswerInput) ? lastAnswerInput : document.querySelector('.ans input:not(:disabled)');
     if (!target) { flash('Aucun champ réponse sur cette page'); return; }
-    target.value = plain(v); target.focus();
+    target.value = plain(v); target.dispatchEvent(new Event('input', { bubbles: true })); target.focus();
     target.closest('.ans')?.classList.add('filled'); setTimeout(() => target.closest('.ans')?.classList.remove('filled'), 900);
     if (isMobile()) close();
   };
@@ -157,7 +152,8 @@ Clique un résultat pour le copier."></textarea>
   });
   wb.querySelector('.wb-tpl').addEventListener('click', e => {
     const b = e.target.closest('[data-tpl]'); if (!b) return;
-    const add = (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + b.dataset.tpl + '\n';
+    const tpl = TEMPLATES[+b.dataset.tpl]?.[1]; if (!tpl) return;
+    const add = (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + tpl + '\n';
     ta.value += add; ta.dispatchEvent(new Event('input')); ta.focus();
     e.target.closest('details').open = false;
   });
@@ -219,6 +215,14 @@ Clique un résultat pour le copier."></textarea>
       notes = load(NKEY, {}); hist = load(CKEY, []); ans = hist[0]?.v ?? ans;
       if (document.activeElement !== ta) ta.value = notes[ctx] || '';
       renderHist(); if (!wb.hidden) renderSheet();
+    },
+    /** Formules et exemple propres à la matière ouverte */
+    setSubject(templates, hint) {
+      TEMPLATES = templates || [];
+      const box = document.getElementById('wb-tpls');
+      box.innerHTML = TEMPLATES.map(([l, f], i) => `<button type="button" data-tpl="${i}"><b>${escapeHtml(l)}</b><code>${escapeHtml(f).replace(/\n/g, '<br>')}</code></button>`).join('');
+      wb.querySelector('.wb-tpl').hidden = !TEMPLATES.length;
+      ta.placeholder = hint || DEFAULT_HINT;
     },
     /** À appeler à chaque changement de page */
     setContext(key, label, enabled) {
