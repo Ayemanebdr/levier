@@ -76,14 +76,41 @@ export async function copyText(text) {
  * Fenêtre « Demander à Claude » : texte prêt (modifiable), zone pour la question,
  * puis Copier / Ouvrir Claude / Partager.
  */
+const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+let activeRec = null;
+
+/** Dictée vocale en français dans un champ texte (Chrome, Edge, Safari, Android) */
+function dictation(ta, btn, status, toast) {
+  let rec = null, base = '', on = false;
+  const stop = () => { on = false; try { rec?.stop(); } catch { /* déjà arrêté */ } btn.classList.remove('on'); btn.innerHTML = icon('mic'); status.classList.remove('on'); status.textContent = 'Touche le micro pour dicter ta question.'; };
+  const start = () => {
+    activeRec?.(); rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = true;
+    base = ta.value.trim() ? ta.value.trim() + ' ' : '';
+    rec.onresult = e => {
+      let fin = '', tmp = '';
+      for (let i = 0; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (tmp += e.results[i][0].transcript));
+      ta.value = base + (fin + tmp).replace(/^\s+/, '').replace(/^./, c => (base ? c : c.toUpperCase()));
+      ta.dispatchEvent(new Event('input'));
+    };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast?.('Autorise le micro pour Levier dans ton navigateur'); else if (e.error === 'no-speech') status.textContent = "Je n'ai rien entendu, réessaie."; stop(); };
+    rec.onend = () => { if (on) stop(); };
+    try { rec.start(); } catch { return; }
+    on = true; activeRec = stop;
+    btn.classList.add('on'); btn.innerHTML = icon('square'); status.classList.add('on'); status.textContent = 'Je t’écoute… touche à nouveau pour arrêter.';
+  };
+  return { toggle: () => (on ? stop() : start()), stop };
+}
+
 export function askClaude(text, { title = 'Demander à Claude', toast } = {}) {
+  activeRec?.();
   document.querySelector('.ask-modal')?.remove();
   const m = document.createElement('div');
   m.className = 'ask-modal';
   m.innerHTML = `<div class="ask-bg"></div><div class="ask-panel" role="dialog" aria-label="${title}">
     <div class="ask-h"><b>${icon('message-circle')}${title}</b><button class="icon-btn" data-x="close" aria-label="Fermer">${icon('x')}</button></div>
     <p class="muted small">L'énoncé <b>et</b> la correction sont prêts. Écris ta question en bas (par exemple : « pourquoi enlève-t-on l'amortissement ? »), puis copie et colle dans Claude.</p>
-    <label class="ask-q"><span>Ma question</span><textarea rows="2" placeholder="Je ne comprends pas pourquoi…"></textarea></label>
+    <div class="ask-q"><label for="ask-ta">Ma question</label><div class="ask-qwrap"><textarea id="ask-ta" rows="3" placeholder="Je ne comprends pas pourquoi…"></textarea>${SR ? `<button type="button" class="ask-mic" data-x="mic" title="Dicter ma question" aria-label="Dicter ma question">${icon('mic')}</button>` : ''}</div>
+    <span class="ask-micst">${SR ? 'Touche le micro pour dicter ta question.' : 'Pour dicter, utilise le micro de ton clavier (téléphone) ou la dictée de ton ordinateur.'}</span></div>
     <details class="ask-prev"><summary>Voir le texte copié</summary><pre></pre></details>
     <div class="ask-actions">
       <button class="btn" data-x="copy">${icon('copy')}Copier</button>
@@ -95,11 +122,14 @@ export function askClaude(text, { title = 'Demander à Claude', toast } = {}) {
   const full = () => text + `\n\n---\n**Ma question :** ${q.value.trim() || '(écris ta question ici)'}`;
   const upd = () => { pre.textContent = full(); };
   upd(); q.addEventListener('input', upd);
-  setTimeout(() => q.focus(), 50);
-  const close = () => m.remove();
+  const mic = SR && dictation(q, m.querySelector('.ask-mic'), m.querySelector('.ask-micst'), toast);
+  if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => q.focus(), 50);
+  const close = () => { mic?.stop(); m.remove(); };
   m.addEventListener('click', async e => {
     const x = e.target.closest('[data-x]')?.dataset.x;
     if (e.target.classList.contains('ask-bg') || x === 'close') return close();
+    if (x === 'mic') return mic?.toggle();
+    if (x) mic?.stop();
     if (x === 'copy') { const ok = await copyText(full()); toast?.(ok ? `${icon('copy')}Copié : colle-le dans Claude` : 'Copie impossible : sélectionne le texte à la main'); if (ok) close(); else m.querySelector('details').open = true; }
     if (x === 'open') { await copyText(full()); window.open('https://claude.ai/new', '_blank', 'noopener'); toast?.(`${icon('copy')}Copié : colle-le dans la nouvelle conversation`); close(); }
     if (x === 'share') { try { await navigator.share({ title, text: full() }); close(); } catch { /* annulé */ } }

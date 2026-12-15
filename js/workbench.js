@@ -150,6 +150,21 @@ export function initWorkbench() {
     b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 700);
     flash('Résultat copié et envoyé à la calculatrice');
   });
+  // La liste des formules défile dans la hauteur disponible du panneau
+  const tplBox = wb.querySelector('.wb-tpl');
+  const fitTpl = () => {
+    const list = document.getElementById('wb-tpls'); if (!tplBox.open) return;
+    const w = wb.getBoundingClientRect(), sm = tplBox.querySelector('summary').getBoundingClientRect();
+    // Sous le bouton s'il y a assez de place, sinon la liste recouvre le panneau (sous l'en-tête)
+    // coordonnées relatives au panneau (.wb), qui sert de repère à la liste
+    let top = sm.bottom - w.top + 6;
+    if (w.height - top < 260) top = 58;
+    Object.assign(list.style, { top: top + 'px', right: '10px', left: 'auto' });
+    list.style.setProperty('--tpl-max', Math.max(140, w.height - top - 10) + 'px');
+    list.scrollTop = 0;
+  };
+  tplBox.addEventListener('toggle', fitTpl); window.addEventListener('resize', fitTpl);
+  document.addEventListener('click', e => { if (tplBox.open && !tplBox.contains(e.target)) tplBox.open = false; });
   wb.querySelector('.wb-tpl').addEventListener('click', e => {
     const b = e.target.closest('[data-tpl]'); if (!b) return;
     const tpl = TEMPLATES[+b.dataset.tpl]?.[1]; if (!tpl) return;

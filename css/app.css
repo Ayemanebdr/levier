@@ -699,11 +699,11 @@ body.wb-open .wb-fab { right: 384px; }
 .wb-nhead b { font-family: var(--f-d); }
 .wb-ctx { font-size: .74rem; font-weight: 700; color: var(--ink-3); background: var(--surface-2); padding: 2px 8px; border-radius: 99px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
 .wb-ctx:empty { display: none; }
-.wb-tpl { margin-left: auto; position: relative; }
+.wb-tpl { margin-left: auto; position: static; }
 .wb-tpl summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: .8rem; font-weight: 800; padding: 5px 10px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--yellow-s); }
 .wb-tpl summary::-webkit-details-marker { display: none; }
 .wb-tpl summary .ic { width: 14px; height: 14px; }
-.wb-tpl > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: 260px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--pop); display: grid; gap: 2px; }
+.wb-tpl > div { box-sizing: border-box; position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: 270px; max-width: calc(100vw - 40px); max-height: var(--tpl-max, min(60vh, 420px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--pop); display: grid; align-content: start; gap: 2px; scrollbar-width: thin; }
 .wb-tpl > div button { display: grid; text-align: left; gap: 1px; padding: 7px 9px; border: 0; background: none; border-radius: 10px; cursor: pointer; }
 .wb-tpl > div button:hover { background: var(--violet-s); }
 .wb-tpl b { font-size: .8rem; } .wb-tpl code { font-size: .74rem; background: none; padding: 0; color: var(--ink-2); }
@@ -922,3 +922,14 @@ h4.mini { font-family: var(--f-d); font-size: .98rem; margin: 16px 0 4px; }
   .js-row { grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1fr) 30px; grid-template-areas: 'acc lab lab del' 'd d c c'; }
   .q-row:has(.jsaisie) { grid-template-columns: 1fr 1fr; }
 }
+
+/* Dictée (micro) */
+.ask-qwrap { position: relative; }
+.ask-qwrap textarea { width: 100%; box-sizing: border-box; padding-right: 54px; }
+.ask-mic { position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 0 var(--line); }
+.ask-mic .ic { width: 19px; height: 19px; }
+.ask-mic:hover { background: var(--violet-s); }
+.ask-mic.on { background: var(--coral); color: #fff; animation: micpulse 1.2s ease-in-out infinite; }
+@keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 93, 77, .5); } 50% { box-shadow: 0 0 0 8px rgba(255, 93, 77, 0); } }
+.ask-micst { font-size: .78rem; font-weight: 600; color: var(--ink-3); min-height: 1em; }
+.ask-micst.on { color: var(--coral); }
